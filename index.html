@@ -22,6 +22,8 @@
   .learn b { display: block; font: 800 26px/1.1 var(--display); color: var(--gold); }
   .learn span { display: block; color: var(--muted); font-size: 15px; margin-top: 4px; line-height: 1.45; }
   .learn:hover b { text-decoration: underline; }
+  .hint { font-size: 13.5px; margin: 8px 0 0; }
+  .hint code { background: var(--ink-2); padding: 0 5px; border-radius: 4px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .msg { margin-top: 10px; font-size: 14px; min-height: 1.4em; }
   .msg.bad { color: #ff9b9b; } .msg.good { color: #8fe0ae; }
@@ -57,6 +59,11 @@
     <div><label for="kickroom">Kick chatroom ID <small>(only if the overlays say Kick blocked the lookup)</small></label><input id="kickroom" inputmode="numeric" placeholder="e.g. 12345678"></div>
     <div><label for="entry">Who can enter</label><select id="entry"><option value="">Anyone in chat</option><option value="followers">Followers and subs (you check at the draw)</option><option value="subs">Subs only (you check at the draw)</option></select></div>
   </div>
+  <div class="row">
+    <div><label for="keyword">Entry word <small>(what viewers type to enter)</small></label><input id="keyword" placeholder="from your Settings tab" autocomplete="off" spellcheck="false" maxlength="40"></div>
+    <div><label for="keyword_prefix">Must start with <small>(optional, e.g. !)</small></label><input id="keyword_prefix" placeholder="nothing" autocomplete="off" maxlength="5"></div>
+  </div>
+  <p class="hint" id="kwhint">A viewer is entered only when their whole message is exactly the entry word, upper or lower case. Leave these empty to use <code>keyword</code> and <code>keyword_prefix</code> from your Settings tab. If neither is set, the word is literally "keyword", so you will notice.<span></span></p>
   <label><input type="checkbox" id="chatonly" style="width:auto"> Keep the board, ticker and rules card hidden until chat asks with !bracket, !pool or !rules</label>
 
   <details>
@@ -122,6 +129,9 @@
     var hasKick = !!(kick || room);
     if (hasKick && $('entry').value) q.set('note', $('entry').value);
     if (hasKick && $('chatonly').checked) q.set('chatonly', '1');
+    var kwv = $('keyword').value.trim(), pxv = $('keyword_prefix').value.trim();
+    if (kwv) q.set('keyword', kwv); if (pxv) q.set('keyword_prefix', pxv);
+    $('kwhint').lastChild.textContent = (kwv || pxv) ? ' Viewers will type: ' + (pxv + (kwv || 'keyword')) + '.' : '';
     var base = location.href.replace(/[^/]*(\?.*)?(#.*)?$/, '');
     pages.forEach(function (p) {
       if (p[3] && !hasKick) return; // chat pages need a Kick channel

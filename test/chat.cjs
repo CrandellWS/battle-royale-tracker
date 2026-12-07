@@ -41,22 +41,22 @@ const ok = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!
   await ov.goto(base + `entrants.html?kickroom=${room}&note=followers&${sheet}`, { waitUntil: 'load' });
   await ov.waitForTimeout(1500);
   const kw = await dock.evaluate(() => BRChat.keyword);
-  ok(kw === 'br', 'keyword from the Settings tab: ' + kw);
+  ok(kw === 'BR', 'entry word from the Settings tab: ' + kw);
   await dock.evaluate(() => {
-    BRKick.inject('Viewer1', '!br'); BRKick.inject('viewer1', '!BR');          // duplicate, other case
-    BRKick.inject('Viewer2', 'br'); BRKick.inject('Viewer3', 'hello br');      // second is not an entry
-    BRKick.inject('Viewer4', '!br let me in');
-    BRKick.inject('<img src=x onerror="window.__pwned=1">', '!br');            // hostile name
+    BRKick.inject('Viewer1', 'BR'); BRKick.inject('viewer1', 'br');            // duplicate, other case
+    BRKick.inject('Viewer2', '  br  '); BRKick.inject('Viewer3', 'hello br');  // trimmed counts; a sentence does not
+    BRKick.inject('Viewer4', '!br'); BRKick.inject('Viewer6', 'br please');    // no prefix set, so neither counts
+    BRKick.inject('<img src=x onerror="window.__pwned=1">', 'BR');             // hostile name
     BRKick.inject('Viewer5', '<img src=x onerror="window.__pwned=1">');        // hostile message
   });
   let n = await dock.evaluate(() => BRChat.entries.list.map(x => x.n));
-  ok(n.length === 4 && n.includes('Viewer1') && n.includes('Viewer2') && n.includes('Viewer4') && !n.includes('Viewer3'), 'entries de-duplicated and matched: ' + JSON.stringify(n));
+  ok(n.length === 3 && n.includes('Viewer1') && n.includes('Viewer2') && !n.includes('Viewer3') && !n.includes('Viewer4') && !n.includes('Viewer6'), 'whole-message match only, de-duplicated: ' + JSON.stringify(n));
   await dock.evaluate(() => BRChat.entries.list.filter(x => /pw/.test(x.n)).forEach(x => BRChat.remove(x.n))); // keep the screenshots clean
   const fake = ['FrostyFlakes', 'JingleJax', 'CandyCaneCarl', 'TheGrinchWhoStoleTheSpins', 'SnowdriftSam', 'PeppermintPia', 'YuleLogLou', 'HollyHops', 'BlizzardBea', 'TinselTina', 'NorthStarNico', 'GumdropGus', 'SleighBellSue', 'IcicleIke', 'MittensMo', 'CocoaCrew', 'EggnogEd', 'FirTreeFay', 'GiftWrapGabe', 'StockingStu', 'FrostByte'];
-  await dock.evaluate(names => names.forEach((x, i) => BRKick.inject(x, i % 3 ? '!br' : '!BR good luck')), fake);
+  await dock.evaluate(names => names.forEach((x, i) => BRKick.inject(x, i % 3 ? 'br' : 'BR')), fake);
   await ov.waitForTimeout(800);
   const ovCount = await ov.textContent('#n');
-  ok(ovCount === String(3 + fake.length), 'entrants overlay shares the list: ' + ovCount);
+  ok(ovCount === String(2 + fake.length), 'entrants overlay shares the list: ' + ovCount);
   await ov.screenshot({ path: 'docs/entrants.png', omitBackground: true });
 
   // 3. Draw 2: distinct picks, a CSV row for the next open day, overlay shows the picks
@@ -82,7 +82,7 @@ const ok = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!
   }
   // Randomness sanity: 3000 draws of 2 from 4, every name picked, none twice in one draw
   const fair = await dock.evaluate(() => {
-    BRChat.clear(); ['A1', 'B2', 'C3', 'D4'].forEach(x => BRKick.inject(x, '!br'));
+    BRChat.clear(); ['A1', 'B2', 'C3', 'D4'].forEach(x => BRKick.inject(x, 'BR'));
     const c = {}; let dup = 0;
     for (let i = 0; i < 3000; i++) { const p = BRChat.draw(2); if (p[0] === p[1]) dup++; p.forEach(x => c[x] = (c[x] || 0) + 1); }
     return { c, dup };
@@ -90,6 +90,18 @@ const ok = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!
   const vals = Object.values(fair.c);
   ok(fair.dup === 0 && vals.length === 4 && Math.min(...vals) > 1300 && Math.max(...vals) < 1700, 'draw is even across entrants ' + JSON.stringify(fair.c));
   await dock.evaluate(() => BRChat.clear());
+
+  // 3b. Default word and the optional prefix
+  const d0 = await ctx.newPage(); watch(d0, 'default');
+  await d0.goto(base + `entrants.html?kickroom=${room}`, { waitUntil: 'load' }); await d0.waitForTimeout(800);
+  const how = await d0.textContent('#how');
+  ok((await d0.evaluate(() => BRChat.keyword)) === 'keyword' && /Type keyword to enter/.test(how), 'default entry word is literally "keyword": ' + how);
+  await d0.close();
+  const d1 = await ctx.newPage(); watch(d1, 'prefix');
+  await d1.goto(base + `draw.html?kickroom=${room}&keyword_prefix=!&${sheet}`, { waitUntil: 'load' }); await d1.waitForTimeout(1500);
+  const pr = await d1.evaluate(() => { BRChat.clear(); BRKick.inject('P1', '!br'); BRKick.inject('P2', 'br'); BRKick.inject('P3', '! br'); const r = { word: BRChat.keyword, list: BRChat.entries.list.map(x => x.n) }; BRChat.clear(); return r; });
+  ok(pr.word === '!BR' && pr.list.length === 1 && pr.list[0] === 'P1', 'keyword_prefix=! needs !br exactly: ' + JSON.stringify(pr));
+  await d1.close();
 
   // 4. Display commands with show time and cooldown
   for (const [page, cmd, sel] of [['board.html', 'bracket', '#board'], ['ticker.html', 'pool', '#tick'], ['rules.html', 'rules', '#card']]) {

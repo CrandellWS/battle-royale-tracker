@@ -68,8 +68,10 @@ so a 25 character Kick name shows in full.
 
 Type your Kick channel name in the link builder and the overlays read your chat. No bot, no login.
 
-- **Entries:** viewers type the keyword (`keyword` in Settings, `!br` in the template) and land on the
-  `entrants.html` list. Each name counts once, however often they type it.
+- **Entries:** set your entry word in the Settings tab (`keyword`, plus an optional `keyword_prefix`
+  such as `!`), or in the link builder. A viewer is entered only when their whole message is exactly
+  that word, upper or lower case: with `BR`, typing `br` counts, `br please` does not. Each name counts
+  once. Until you set one, the word is literally `keyword`, so you will notice. The template uses `BR`.
 - **Draw:** in the `draw.html` dock, click **Draw 2**. It picks two different entrants with your
   browser's secure random numbers, can skip anyone already in the bracket, shows the pair on the
   entrants overlay, and copies a row like `12,,3,NameOne,NameTwo,,,,next,` to paste into `Battles`.
@@ -114,7 +116,7 @@ cleaned and only shown as plain text, and only the keyword and the three command
 | `api` | Apps Script web app link | Instead of `sheet` |
 | `refresh` | `20` | Seconds between reads, 5 to 600 |
 | `theme` | `december`, `knockout`, `frost` | `knockout` is for the rest of the year, `frost` for bright gameplay |
-| `title`, `subtitle`, `budget`, `house_cut_pct`, `split_winner_pct`, `split_runner_pct`, `keyword`, `currency`, `total_days` | | Override a setting without touching the sheet |
+| `title`, `subtitle`, `budget`, `house_cut_pct`, `split_winner_pct`, `split_runner_pct`, `keyword`, `keyword_prefix`, `currency`, `total_days` | | Override a setting without touching the sheet |
 | `rotate` | `10` | Rules card: seconds per card |
 | `hold` | `9` | Winner pop-up: seconds on screen |
 | `preview` | `1` | Winner pop-up: show the latest winner now, to position it |

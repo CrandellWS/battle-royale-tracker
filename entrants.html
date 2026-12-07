@@ -49,12 +49,12 @@
   var shown = {}, firstPaint = true, lastDrawAt = 0, drawT = null;
   function setHow(kw) {
     var how = $('how'); how.textContent = 'Type ';
-    var k = document.createElement('kbd'); k.textContent = '!' + kw; how.appendChild(k);
+    var k = document.createElement('kbd'); k.textContent = kw; how.appendChild(k);
     how.appendChild(document.createTextNode(' to enter'));
   }
   var notes = { followers: 'Followers and subs only. Checked by hand at the draw: chat cannot show who follows.', subs: 'Subs only. Checked by hand at the draw: chat cannot show who is subscribed.' };
   $('note').textContent = notes[P.get('note')] || '';
-  setHow(BRChat.setKeyword({ keyword: P.get('keyword') || 'BR' }));
+  setHow(BRChat.keyword);
   if (BR.cfg.battles || BR.cfg.api) BR.start(function (m, info) { if (!info.empty) setHow(BRChat.setKeyword(m.settings)); });
   BRKick.onState(function (st) {
     var el = $('state'); el.dataset.s = BRKick.enabled ? st.s : 'bad';

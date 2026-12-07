@@ -66,7 +66,8 @@
     house_cut_pct: 20,
     split_winner_pct: 70,
     split_runner_pct: 30,
-    keyword: '!br',
+    keyword: 'keyword',   // deliberately obvious: every streamer sets their own in the Settings tab
+    keyword_prefix: '',   // optional, e.g. ! so viewers must type !br instead of br
     currency: '$',
     total_days: 13,
     auto_entry: '',
@@ -75,7 +76,7 @@
     percent_tolerance_pct: 1
   };
   // URL params override sheet settings (handy for a quick test without a Settings tab).
-  var URL_OVERRIDES = ['title', 'subtitle', 'budget', 'house_cut_pct', 'split_winner_pct', 'split_runner_pct', 'keyword', 'currency', 'total_days'];
+  var URL_OVERRIDES = ['title', 'subtitle', 'budget', 'house_cut_pct', 'split_winner_pct', 'split_runner_pct', 'keyword', 'keyword_prefix', 'currency', 'total_days'];
 
   /* ---------- CSV ----------
    * CSV is a spreadsheet as plain text: one row per line, commas between cells. A cell that
@@ -264,6 +265,11 @@
     s.total_days = clamp(Math.round(s.total_days), 1, 62); s.percent_tolerance_pct = clamp(s.percent_tolerance_pct, 0, 25);
     // currency is a symbol, never markup: keep at most 4 plain characters
     s.currency = String(s.currency || '$').replace(/[<>&"'`\\/=]/g, '').trim().slice(0, 4) || '$';
+    // The entry word is prefix + keyword, e.g. "" + "BR" = "BR", or "!" + "br" = "!br".
+    // A viewer enters only when their whole message equals it (ignoring upper/lower case and spaces around it).
+    s.keyword = String(s.keyword == null ? '' : s.keyword).trim().slice(0, 40) || DEFAULTS.keyword;
+    s.keyword_prefix = String(s.keyword_prefix == null ? '' : s.keyword_prefix).trim().slice(0, 5);
+    s.entry_word = s.keyword_prefix + s.keyword;
     var warnings = [];
     if (Math.abs(s.split_winner_pct + s.split_runner_pct - 100) > 0.01) warnings.push('Splits add up to ' + (s.split_winner_pct + s.split_runner_pct) + '%, not 100%');
     s.auto_entry_list = String(s.auto_entry || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);

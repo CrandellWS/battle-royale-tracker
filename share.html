@@ -94,7 +94,7 @@
     x.fillStyle = text;
     var foot = m.champion ? 'Champion: ' + m.champion.name + '. Runner-up: ' + m.champion.runner + '.' : (m.alive.length ? 'Still in: ' + m.alive.join(', ') : '');
     x.fillText(fit(foot, 1100, '600 26px ' + B), 70, 866);
-    x.textAlign = 'right'; x.fillStyle = gold; x.font = '800 34px ' + D; x.fillText('Enter with ' + s.keyword, 1530, 868); x.textAlign = 'left';
+    x.textAlign = 'right'; x.fillStyle = gold; x.font = '800 34px ' + D; x.fillText('Enter with ' + s.entry_word, 1530, 868); x.textAlign = 'left';
   }
   document.getElementById('dl').onclick = function () {
     var a = document.createElement('a'); a.download = 'battle-royale-day-' + (model && model.today ? model.today.day : 0) + '.png'; a.href = c.toDataURL('image/png'); a.click();

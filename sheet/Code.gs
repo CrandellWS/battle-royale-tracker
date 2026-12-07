@@ -20,7 +20,7 @@
 var TABS = { settings: 'Settings', battles: 'Battles', responses: 'Responses', review: 'Needs review' };
 var BATTLE_HEADERS = ['day', 'date', 'round', 'player_a', 'player_b', 'a_result', 'b_result', 'winner', 'status', 'note'];
 var DEFAULTS = { title: 'December Battle Royale', budget: 250, battles_per_player: 5, house_cut_pct: 20,
-  split_winner_pct: 70, split_runner_pct: 30, keyword: '!br', currency: '$', total_days: 13, percent_tolerance_pct: 1 };
+  split_winner_pct: 70, split_runner_pct: 30, keyword: 'keyword', keyword_prefix: '', currency: '$', total_days: 13, percent_tolerance_pct: 1 };
 var BAD = '#f4c7c3', OK = null;
 
 function onOpen() {

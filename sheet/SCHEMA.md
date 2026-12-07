@@ -16,7 +16,8 @@ Two columns, `key` and `value`. Every row is optional; missing keys use the defa
 | house_cut_pct | 20 | Taken from the pool for the monthly leaderboard |
 | split_winner_pct | 70 | Champion's share of the pool after the cut |
 | split_runner_pct | 30 | Runner-up's share (defaults to 100 minus the winner's). The two should add to 100 |
-| keyword | !br | Chat keyword shown on the rules card |
+| keyword | keyword | The word viewers type to enter, e.g. `BR`. A message counts only when it is exactly this word (upper or lower case both count). The default is literally `keyword` so you notice to set yours |
+| keyword_prefix | | Optional, put in front of the keyword: `!` makes the entry word `!BR` |
 | currency | $ | Symbol used in all amounts, up to 4 characters |
 | total_days | 13 | Days in the event |
 | auto_entry | | Comma list of players who start in round 2 |

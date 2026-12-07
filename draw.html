@@ -63,9 +63,8 @@
   // Names come from chat: textContent only, and the CSV row is built from cleaned names.
   var P = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
   var bracketNames = [], csvRow = '';
-  var kw = BRChat.setKeyword({ keyword: P.get('keyword') || 'BR' });
   function help() {
-    $('help').textContent = 'Viewers enter by typing !' + BRChat.keyword + ' in your Kick chat. This list only reads chat: it never posts, and it cannot tell followers or subs apart, so check that yourself before you draw. Remove anyone who should not be in. The draw uses your browser\'s secure random numbers. Paste the copied row into the Battles tab.';
+    $('help').textContent = 'Viewers enter by typing exactly ' + BRChat.keyword + ' in your Kick chat (upper or lower case both count). This list only reads chat: it never posts, and it cannot tell followers or subs apart, so check that yourself before you draw. Remove anyone who should not be in. The draw uses your browser\'s secure random numbers. Paste the copied row into the Battles tab.';
   }
   help();
   if (BR.cfg.battles || BR.cfg.api) BR.start(function (m, info) {

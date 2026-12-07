@@ -6,7 +6,8 @@ battles_per_player,5
 house_cut_pct,20
 split_winner_pct,70
 split_runner_pct,30
-keyword,!br
+keyword,BR
+keyword_prefix,
 currency,$
 total_days,13
 auto_entry,"FrostByte, NorthPolePaul"

@@ -37,7 +37,7 @@
   var model = null, idx = 0, timer = null;
   function cards(m) {
     var s = m.settings, list = [];
-    list.push({ q: 'How do I enter?', a: (s.how_to_enter ? E(s.how_to_enter) + ' ' : '') + 'Keyword: <kbd>' + E(s.keyword) + '</kbd>' });
+    list.push({ q: 'How do I enter?', a: (s.how_to_enter ? E(s.how_to_enter) + ' ' : '') + 'Type <kbd>' + E(s.entry_word) + '</kbd> in chat.' });
     list.push({ q: 'What is the budget?', a: 'Each drawn player gets <b>' + M(s.budget, s) + '</b> to build <b>' + s.battles_per_player + ' battles</b>. Split it any way you like, as long as they add up to ' + M(s.budget, s) + '.' });
     list.push({ q: 'Who moves on?', a: 'Whoever pulls the higher total that day advances. Scores reset every round.' + (s.auto_entry_list.length ? ' <b>' + s.auto_entry_list.map(E).join('</b> and <b>') + '</b> start in round 2.' : '') });
     list.push({ q: 'Where does the money go?', a: 'Everything both players win goes into the prize pool. <b>' + s.house_cut_pct + '%</b> goes to the monthly leaderboard, the rest waits for the final.' });

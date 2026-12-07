@@ -198,7 +198,8 @@
 
 /* ---------- shared chat logic: entries and display commands ----------
  * BRKick (above) hears chat lines. BRChat (below) decides what they mean:
- *   - the keyword (e.g. !br) adds a name to the entrant list, once per name
+ *   - a message that is exactly the entry word (Settings keyword_prefix + keyword, e.g. BR or !br)
+ *     adds the name to the entrant list, once per name. "br please" or "I want br" do not count.
  *   - any !word that a page asked for (commandToggle) shows that page for a while
  * The entrant list lives in localStorage, the browser's small notebook, so the entrants overlay
  * and your draw dock see the same list. */
@@ -217,14 +218,20 @@
   }
   function save(d) { try { localStorage.setItem(roomKey, JSON.stringify(d)); } catch (e) { /* private mode */ } }
 
-  function kwOf(settings) { return String((settings && settings.keyword) || 'BR').trim().replace(/^!+/, '').toLowerCase(); }
-  function isEntry(text, kw) {
-    if (!kw) return false;
-    var t = text.toLowerCase();
-    return t === kw || t === '!' + kw || t.indexOf('!' + kw + ' ') === 0;
+  // The entry word shown on screen keeps its case ("BR"); matching ignores case ("br", "Br" also count).
+  // Default is literally "keyword", so a streamer who forgets to set one sees it straight away.
+  function wordOf(settings) {
+    settings = settings || {};
+    if (settings.entry_word) return String(settings.entry_word);
+    var kw = String(settings.keyword || P.get('keyword') || 'keyword').trim().slice(0, 40);
+    var px = String(settings.keyword_prefix != null ? settings.keyword_prefix : (P.get('keyword_prefix') || '')).trim().slice(0, 5);
+    return px + kw;
+  }
+  function isEntry(text, word) {
+    return !!word && String(text).trim().toLowerCase() === String(word).trim().toLowerCase();
   }
 
-  var entryCbs = [], data = load(), keyword = 'br';
+  var entryCbs = [], data = load(), keyword = wordOf({});
   function emit() { entryCbs.forEach(function (f) { try { f(data); } catch (e) { /* ignore */ } }); }
   addEventListener('storage', function (e) { if (e.key === roomKey) { data = load(); emit(); } });
 
@@ -283,7 +290,7 @@
   }
 
   window.BRChat = {
-    setKeyword: function (settings) { keyword = kwOf(settings); return keyword; },
+    setKeyword: function (settings) { keyword = wordOf(settings); return keyword; },
     get keyword() { return keyword; },
     onEntries: function (f) { entryCbs.push(f); f(data); K.start(); },
     onCommand: onCommand,

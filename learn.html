@@ -74,9 +74,11 @@
     <div class="node"><b>The overlay page</b><span>Reads that link every 20 seconds, does the maths, draws the board.</span></div>
     <div class="node"><b>OBS</b><span>A Browser Source shows the page on stream, see-through around the edges.</span></div>
   </div>
-  <div class="chatlane"><b>Kick chat, listening only</b><span>The page also hears your chat for the keyword and !rules, !pool, !bracket. It never types anything back.</span></div>
+  <div class="chatlane"><b>Kick chat, listening only</b><span>The page also hears your chat for your entry word and !rules, !pool, !bracket. It never types anything back.</span></div>
 
   <p style="margin-top:22px">That is it. There is no server and no database. Your sheet is the database, and you already own it. If the sheet is slow for a minute, the overlay keeps showing what it last saw and puts a small dot in the corner.</p>
+
+  <p>Your entry word lives in the <code>Settings</code> tab as <code>keyword</code> (the template uses <code>BR</code>). A viewer is in when their whole message is exactly that word. Want viewers to type <code>!BR</code>? Put <code>!</code> in <code>keyword_prefix</code>.</p>
 
   <div class="words">
     <p><em>CSV</em>: "comma-separated values". A spreadsheet saved as plain text, one row per line, commas between cells. Open <a href="sheet/battles.csv">sheet/battles.csv</a> to see one.</p>
@@ -92,7 +94,7 @@
     <dt>ticker.html</dt><dd>The thin bar with the pool and the 1st and 2nd place payouts.</dd>
     <dt>rules.html</dt><dd>The card that answers chat's questions, one at a time.</dd>
     <dt>winner.html</dt><dd>The pop-up when you mark a day done.</dd>
-    <dt>entrants.html</dt><dd>Names that typed the keyword in chat, then the drawn pair.</dd>
+    <dt>entrants.html</dt><dd>Names that typed your entry word in chat, then the drawn pair.</dd>
     <dt>draw.html</dt><dd>Your private dock with the Draw 2 button.</dd>
     <dt>share.html</dt><dd>Draws the picture for X and lets you download it.</dd>
     <dt>review.html</dt><dd>Your private list of Form entries that need a look.</dd>
@@ -111,7 +113,7 @@
     <h3>1. Change the title colour</h3>
     <p>Open <code>assets/theme.css</code>. Near the top, in the December block, find this line:</p>
     <pre>  --title: #eef4f0;        <b>/* titles on the board, pop-up and X picture */</b></pre>
-    <p>Change <code>#eef4f0</code> to <code>#f6d98f</code> (a warm gold) or any colour you like. Save, then reload the board. Every title in the December look changes, because they all read this one setting. That is what the <code>--</code> names are: settings that the whole design shares.</p>
+    <p>Change <code>#eef4f0</code> to <code>#f6d98f</code> (a warm gold) or any colour you like. Save, then reload the board. Three things change in the December look: the board's title, the winner's name on the pop-up, and the title on the X picture, because those three read this one setting. That is what the <code>--</code> names are: settings that parts of the design share. (The ticker and the rules card use <code>--gold</code> for their titles; try that one next.)</p>
   </div>
 
   <div class="try">

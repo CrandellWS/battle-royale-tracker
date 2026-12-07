@@ -17,6 +17,7 @@
   --gold-2: #f6d98f;
   --hot: #d42a45;          /* cranberry, used only for live */
   --text: #eef4f0;         /* snow */
+  --title: #eef4f0;        /* titles on the board, pop-up and X picture */
   --muted: #9cbfb1;        /* frost */
   --door: #183f30;
   --door-closed: repeating-linear-gradient(135deg, #15382b 0 10px, #123124 10px 20px);
@@ -33,6 +34,7 @@
   --gold-2: #ffb27a;
   --hot: #38b6ff;
   --text: #f2f1f6;
+  --title: #f2f1f6;
   --muted: #a7a3bd;
   --door: #24203a;
   --door-closed: repeating-linear-gradient(135deg, #201d31 0 10px, #1b1829 10px 20px);
@@ -49,6 +51,7 @@
   --gold-2: #3f8fc4;
   --hot: #d42a45;
   --text: #10283a;
+  --title: #10283a;
   --muted: #557185;
   --door: #ffffff;
   --door-closed: repeating-linear-gradient(135deg, #e7eff5 0 10px, #dde8f0 10px 20px);

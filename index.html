@@ -18,6 +18,10 @@
   input, select { width: 100%; box-sizing: border-box; font: 15px var(--body); padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--ink-2); color: var(--text); }
   input#sheet { font-size: 17px; padding: 14px; border: 2px solid var(--gold); }
   input:focus-visible, select:focus-visible, a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
+  .learn { display: block; text-decoration: none; background: var(--ink-2); border-left: 5px solid var(--gold); border-radius: 10px; padding: 16px 18px; margin: 0 0 22px; }
+  .learn b { display: block; font: 800 26px/1.1 var(--display); color: var(--gold); }
+  .learn span { display: block; color: var(--muted); font-size: 15px; margin-top: 4px; line-height: 1.45; }
+  .learn:hover b { text-decoration: underline; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .msg { margin-top: 10px; font-size: 14px; min-height: 1.4em; }
   .msg.bad { color: #ff9b9b; } .msg.good { color: #8fe0ae; }
@@ -35,6 +39,8 @@
 <main>
   <h1>Get your overlay links</h1>
   <p>Paste the link to your Google Sheet. In the Sheet, click <b>Share</b> and set General access to <b>Anyone with the link, Viewer</b> first, so OBS can read it. Nothing is sent anywhere: your links are built right here.</p>
+
+  <a class="learn" href="learn.html"><b>New here? See how it works</b><span>A friendly tour: one picture of how it fits together, three small changes to try yourself, and how to get your own free copy.</span></a>
 
   <label for="sheet">Your Google Sheet link</label>
   <input id="sheet" placeholder="https://docs.google.com/spreadsheets/d/.../edit" autocomplete="off" spellcheck="false">

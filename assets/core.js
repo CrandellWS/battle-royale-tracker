@@ -1,13 +1,33 @@
 /* Battle Royale Giveaway Tracker - shared data layer. MIT License.
- * Reads a published Google Sheet CSV (or an Apps Script JSON endpoint),
- * computes the pool and standings, and keeps the last good data on screen
- * when the sheet stalls. No server, no build step. */
+ *
+ * Hello! This is the file every overlay shares. It does four jobs, top to bottom:
+ *   1. Settings: reads the overlay's link (the bits after the ?) to learn where your sheet is.
+ *   2. Reading:  fetches your sheet as plain text (CSV) and turns it into rows.
+ *   3. Maths:    works out the pool, the cut, the payouts, who won, who is still in.
+ *   4. Polling:  does it all again every few seconds, and if the sheet stalls, keeps
+ *                the last good copy on screen so the overlay never goes blank.
+ * Each page (board.html, ticker.html...) only decides how to DRAW the result.
+ *
+ * Words you will see:
+ *   function  a named recipe: num(x) means "run the num recipe on x".
+ *   var       a named box that holds a value.
+ *   Promise   "an answer that arrives later", used for anything that waits on the internet.
+ *   regex     the /.../ patterns: a compact way to say "text that looks like this".
+ *
+ * The whole file is wrapped in (function () { ... })(); so its names do not clash with
+ * anything else on the page. Only window.BR at the very bottom is shared with the pages.
+ */
 (function () {
-  'use strict';
+  'use strict'; // makes the browser stricter about typos, which catches mistakes early
 
+  // P holds the overlay link's settings, e.g. ?theme=knockout&refresh=20 -> P.get('theme') is 'knockout'.
   var P = new URLSearchParams(location.search);
+  // num() turns sheet text like "$1,250.50" into the number 1250.5. If it is not a number, it returns d (the default).
+  // Why so forgiving? Sheets often have $ signs and commas, and an overlay should not break over formatting.
   function num(v, d) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : d; }
 
+  // cfg ("configuration") collects everything the link says, with safe limits:
+  // refresh can't go below 5 seconds (be kind to Google) or above 10 minutes.
   var cfg = {
     battles: P.get('battles') || P.get('csv') || '',
     settings: P.get('settings') || '',
@@ -37,6 +57,7 @@
   document.documentElement.dataset.theme = cfg.theme;
   if (cfg.scale !== 1) document.documentElement.style.setProperty('--scale', cfg.scale);
 
+  // DEFAULTS are used when your Settings tab leaves something out, so a brand new sheet still works.
   var DEFAULTS = {
     title: 'December Battle Royale',
     subtitle: '',
@@ -56,7 +77,11 @@
   // URL params override sheet settings (handy for a quick test without a Settings tab).
   var URL_OVERRIDES = ['title', 'subtitle', 'budget', 'house_cut_pct', 'split_winner_pct', 'split_runner_pct', 'keyword', 'currency', 'total_days'];
 
-  /* ---------- CSV ---------- */
+  /* ---------- CSV ----------
+   * CSV is a spreadsheet as plain text: one row per line, commas between cells. A cell that
+   * itself contains a comma is wrapped in "quotes", and a quote inside quotes is written twice ("").
+   * parseCSV walks the text one character at a time and follows exactly those rules.
+   * It gives back a list of rows, each row a list of cells. */
   function parseCSV(text) {
     var rows = [], row = [], field = '', q = false, i = 0, c;
     text = String(text).replace(/^﻿/, '');
@@ -75,7 +100,9 @@
     if (field !== '' || row.length) { row.push(field); rows.push(row); }
     return rows.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
   }
+  // key() makes column names forgiving: "Player A", "player_a" and "PLAYER-A" all become player_a.
   function key(s) { return String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
+  // toObjects() uses the first row as the names, so each later row becomes { day: '1', player_a: 'Name', ... }.
   function toObjects(rows) {
     if (!rows.length) return [];
     var head = rows[0].map(key);
@@ -104,7 +131,11 @@
     return same || google ? url.href : null;
   }
   function blocked(u) { return new Error('Link refused: ' + String(u).slice(0, 60) + '. Only Google Sheets, Apps Script, or files next to this page can be read.'); }
+  // bust() adds ?_cb=<time> to the link. Browsers and Google like to hand back a saved (cached) copy;
+  // a link that is different every time forces a fresh one. "cb" is short for cache-buster.
   function bust(url) { return url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cb=' + Date.now(); }
+  // get() fetches one link and gives back its text (or JSON). It gives up after 12 seconds so a stuck
+  // request can never freeze the overlay. 'credentials: omit' means no cookies or logins are ever sent.
   function get(url, as) {
     var href = allowedUrl(url); if (!href) return Promise.reject(blocked(url));
     var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 12000);
@@ -115,6 +146,9 @@
     }).then(function (body) { clearTimeout(t); return body; }, function (e) { clearTimeout(t); throw e.name === 'AbortError' ? new Error('Sheet took over 12s to answer') : e; });
   }
 
+  // loadRaw() decides WHERE to read from: the Apps Script link if you gave one, otherwise the
+  // Battles, Settings and Responses tabs. It fetches them at the same time (Promise.all) and hands
+  // back the raw rows. No maths happens here; that is compute()'s job.
   function loadRaw() {
     if (cfg.api) {
       if (!allowedUrl(cfg.api)) return Promise.reject(blocked(cfg.api));
@@ -144,7 +178,12 @@
     });
   }
 
-  /* ---------- model ---------- */
+  /* ---------- model ----------
+   * "Model" is programmer talk for "the facts, worked out". The pages never do maths themselves:
+   * they ask compute() and draw whatever it says. That way the board, the ticker and the X picture
+   * can never disagree about the pool. */
+  // normStatus() accepts the many ways people type a status (Done, finished, complete...) and
+  // turns them into one of four: done, live, next, scheduled.
   function normStatus(s, a, b) {
     s = key(s);
     if (/^(done|complete|completed|finished|final)$/.test(s)) return 'done';
@@ -205,6 +244,12 @@
     return { review: review, merged: merged };
   }
 
+  // compute() is the heart of the tracker. In order, it:
+  //   1. merges defaults, your Settings tab and any link overrides (link wins, then sheet, then default)
+  //   2. keeps numbers sensible (a 120% cut or a negative payout would make nonsense on stream)
+  //   3. reads each Battles row into a tidy day object
+  //   4. folds in good Form entries
+  //   5. works out each day's winner, the pool, the cut, the payouts and who is still in
   function compute(raw) {
     var s = {}; Object.keys(DEFAULTS).forEach(function (k) { s[k] = DEFAULTS[k]; });
     Object.keys(raw.settings || {}).forEach(function (k) { if (raw.settings[k] !== '') s[key(k)] = raw.settings[k]; });
@@ -284,7 +329,11 @@
     };
   }
 
-  /* ---------- formatting ---------- */
+  /* ---------- formatting ----------
+   * money() writes 1250.5 as "$1,251" (or "$1,250.50" with cents). It returns plain text.
+   * esc() makes text safe to put inside HTML: < becomes &lt; and so on. Why? A name like
+   * <img onerror=...> must show up as those characters, never run as code. Every sheet or chat
+   * value goes through esc() (or textContent, which does the same job) before it reaches the page. */
   function money(n, s, cents) {
     var cur = (s && s.currency) || '$';
     var v = Math.abs(n || 0).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
@@ -313,7 +362,9 @@
     run(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(run);
   }
 
-  /* ---------- sync dot ---------- */
+  /* ---------- sync dot ----------
+   * The tiny dot in the corner: amber while reading, green blink when a read worked, red with a short
+   * note when the sheet has not answered three times in a row. It is how you see a stall at a glance. */
   var dot;
   function syncDot(state, title) {
     if (!dot) {
@@ -324,7 +375,14 @@
     dot.querySelector('span').textContent = title || '';
   }
 
-  /* ---------- poll loop ---------- */
+  /* ---------- poll loop ----------
+   * "Polling" means asking again on a timer. start(render) is what every page calls. It:
+   *   - draws the last saved copy straight away (from localStorage, the browser's small notebook),
+   *     so a restarted OBS shows the board instantly instead of a blank box
+   *   - reads the sheet, and only redraws if something actually changed
+   *   - if a read fails, keeps the old picture and updates the dot
+   *   - always schedules the next read, even if something went wrong (that is what the try/catch
+   *     in safe() is for: one odd row must never stop the overlay for the rest of the stream) */
   var cacheKey = 'brt:' + (cfg.api || cfg.battles) + '|' + cfg.settings;
   function readCache() { try { var j = JSON.parse(localStorage.getItem(cacheKey) || 'null'); return j && j.raw ? j : null; } catch (e) { return null; } }
   function writeCache(raw) { try { localStorage.setItem(cacheKey, JSON.stringify({ raw: raw, at: Date.now() })); } catch (e) { /* private mode: fine */ } }
@@ -359,5 +417,6 @@
     tick(true);
   }
 
+  // The only thing this file shares with the pages. In a page, BR.start(...) and BR.money(...) come from here.
   window.BR = { allowedUrl: allowedUrl, cfg: cfg, start: start, fit: fit, fitAll: fitAll, compute: compute, parseCSV: parseCSV, money: money, esc: esc, ago: ago, isTBD: isTBD, loadRaw: loadRaw };
 })();

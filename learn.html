@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>How your tracker works</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  html, body { background: var(--ink); overflow: auto; }
+  body { font-size: 17px; line-height: 1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 22px 90px; }
+  h1 { font: 900 64px/0.95 var(--display); margin: 0 0 16px; color: var(--title, var(--text)); }
+  h2 { font: 900 36px/1 var(--display); margin: 64px 0 14px; }
+  h3 { font: 800 23px/1.1 var(--display); margin: 28px 0 6px; color: var(--gold-2); }
+  p, li { color: var(--text); opacity: .93; }
+  p { margin: 0 0 14px; max-width: 64ch; }
+  .lead { font-size: 20px; color: var(--muted); opacity: 1; }
+  a { color: var(--gold-2); }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  code { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: .88em; background: var(--ink-2); padding: 1px 6px; border-radius: 5px; }
+  pre { background: #08170f; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow: auto; font: 14px/1.55 ui-monospace, Menlo, Consolas, monospace; color: #dcebe3; margin: 10px 0 16px; }
+  pre b { color: var(--gold-2); font-weight: 600; }
+  em { color: var(--gold-2); font-style: normal; font-weight: 600; }
+
+  /* The diagram: the one picture on the page */
+  .flow { margin: 26px 0 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; position: relative; }
+  .node { background: var(--ink-2); border-radius: 12px; padding: 14px 14px 12px; margin-right: 26px; position: relative; }
+  .node:last-child { margin-right: 0; }
+  .node:not(:last-child)::after { content: ""; position: absolute; right: -22px; top: 50%; width: 18px; height: 3px; background: var(--gold); }
+  .node:not(:last-child)::before { content: ""; position: absolute; right: -24px; top: calc(50% - 5px); border: 6.5px solid transparent; border-left: 8px solid var(--gold); border-right: 0; }
+  .node b { display: block; font: 800 20px/1.05 var(--display); margin-bottom: 4px; }
+  .node span { font-size: 13.5px; line-height: 1.4; color: var(--muted); display: block; }
+  .node.sheet { box-shadow: inset 0 0 0 2px var(--gold); }
+  .chatlane { margin: 14px 0 0 calc(50% + 4px); background: transparent; border: 2px dashed var(--line); border-radius: 12px; padding: 12px 14px; position: relative; }
+  .chatlane b { font: 800 18px/1 var(--display); }
+  .chatlane span { font-size: 13.5px; color: var(--muted); display: block; margin-top: 4px; }
+  .chatlane::before { content: ""; position: absolute; left: 30px; top: -16px; height: 14px; border-left: 3px dashed var(--line); }
+  @media (max-width: 680px) {
+    .flow { grid-template-columns: 1fr; gap: 26px; }
+    .node { margin-right: 0; }
+    .node:not(:last-child)::after { right: auto; left: 30px; top: auto; bottom: -20px; width: 3px; height: 16px; }
+    .node:not(:last-child)::before { right: auto; left: 25px; top: auto; bottom: -26px; border: 6.5px solid transparent; border-top: 8px solid var(--gold); border-bottom: 0; }
+    .chatlane { margin-left: 0; }
+  }
+
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 14px 0; }
+  dt { font: 700 15px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--gold-2); }
+  dd { margin: 0; color: var(--text); opacity: .92; }
+  @media (max-width: 560px) { dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 10px; } }
+
+  .words { background: var(--ink-2); border-radius: 12px; padding: 6px 18px; }
+  .words p { margin: 10px 0; }
+  ol.steps { padding-left: 22px; }
+  ol.steps li { margin: 6px 0; }
+  .try { border-left: 4px solid var(--gold); padding: 2px 0 2px 18px; margin: 22px 0; }
+  .ok { color: #8fe0ae; }
+  .prompt { background: var(--ink-2); border-radius: 12px; padding: 14px 18px; margin: 12px 0; font-size: 16px; }
+  .prompt p { margin: 0; }
+  .back { display: inline-block; margin-bottom: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html">Back to the link builder</a>
+  <h1>How your tracker works</h1>
+  <p class="lead">You already know the hard part: spreadsheets. Everything else here is a few small web pages that read your sheet and draw it nicely. This page shows you how, so you can change anything you like yourself.</p>
+
+  <h2>The whole thing in one picture</h2>
+  <div class="flow" role="img" aria-label="Google Sheet, then a link that shows the sheet as text, then the overlay page, then OBS. Kick chat feeds the overlay page too, read-only.">
+    <div class="node sheet"><b>Your Google Sheet</b><span>You type results. A Google Form can add rows for you.</span></div>
+    <div class="node"><b>The sheet as text</b><span>Google turns each tab into a plain list (a CSV file) at a link.</span></div>
+    <div class="node"><b>The overlay page</b><span>Reads that link every 20 seconds, does the maths, draws the board.</span></div>
+    <div class="node"><b>OBS</b><span>A Browser Source shows the page on stream, see-through around the edges.</span></div>
+  </div>
+  <div class="chatlane"><b>Kick chat, listening only</b><span>The page also hears your chat for the keyword and !rules, !pool, !bracket. It never types anything back.</span></div>
+
+  <p style="margin-top:22px">That is it. There is no server and no database. Your sheet is the database, and you already own it. If the sheet is slow for a minute, the overlay keeps showing what it last saw and puts a small dot in the corner.</p>
+
+  <div class="words">
+    <p><em>CSV</em>: "comma-separated values". A spreadsheet saved as plain text, one row per line, commas between cells. Open <a href="sheet/battles.csv">sheet/battles.csv</a> to see one.</p>
+    <p><em>Overlay</em>: a web page with a see-through background, made to sit on top of your stream.</p>
+    <p><em>Browser Source</em>: the OBS source that shows a web page. It is a small Chrome inside OBS.</p>
+    <p><em>URL parameter</em>: the bits after the <code>?</code> in a link, like <code>?theme=knockout</code>. They are the overlay's settings, so one page works for everyone.</p>
+    <p><em>Polling</em>: asking again on a timer. The overlay asks your sheet "anything new?" every 20 seconds.</p>
+  </div>
+
+  <h2>What each file does</h2>
+  <dl>
+    <dt>board.html</dt><dd>The big battle board: tonight's matchup, one door per day, the pool.</dd>
+    <dt>ticker.html</dt><dd>The thin bar with the pool and the 1st and 2nd place payouts.</dd>
+    <dt>rules.html</dt><dd>The card that answers chat's questions, one at a time.</dd>
+    <dt>winner.html</dt><dd>The pop-up when you mark a day done.</dd>
+    <dt>entrants.html</dt><dd>Names that typed the keyword in chat, then the drawn pair.</dd>
+    <dt>draw.html</dt><dd>Your private dock with the Draw 2 button.</dd>
+    <dt>share.html</dt><dd>Draws the picture for X and lets you download it.</dd>
+    <dt>review.html</dt><dd>Your private list of Form entries that need a look.</dd>
+    <dt>index.html</dt><dd>The link builder.</dd>
+    <dt>assets/theme.css</dt><dd>Every colour and font, in one place.</dd>
+    <dt>assets/core.js</dt><dd>Reads your sheet, does the pool maths, checks Form entries.</dd>
+    <dt>assets/kick.js</dt><dd>Listens to Kick chat, keeps the entrant list, runs the draw and the commands.</dd>
+    <dt>kick-key.json</dt><dd>One line with Kick's current chat key, so it can be updated without touching code.</dd>
+    <dt>sheet/</dt><dd>The template: the CSV files you import, the optional Apps Script, and the column guide.</dd>
+  </dl>
+
+  <h2>Change one thing yourself</h2>
+  <p>Three small changes, easiest first. Do them in your own copy (see the next section), or on your computer with the files open in any text editor.</p>
+
+  <div class="try">
+    <h3>1. Change the title colour</h3>
+    <p>Open <code>assets/theme.css</code>. Near the top, in the December block, find this line:</p>
+    <pre>  --title: #eef4f0;        <b>/* titles on the board, pop-up and X picture */</b></pre>
+    <p>Change <code>#eef4f0</code> to <code>#f6d98f</code> (a warm gold) or any colour you like. Save, then reload the board. Every title in the December look changes, because they all read this one setting. That is what the <code>--</code> names are: settings that the whole design shares.</p>
+  </div>
+
+  <div class="try">
+    <h3>2. Add a rule card from your sheet</h3>
+    <p>In the <code>Settings</code> tab, add a new row. Put anything starting with <code>rule_</code> in the first column, and a question and its answer in the second:</p>
+    <pre>rule_twice    Can I enter twice? No, one entry per name. Typing it again changes nothing.</pre>
+    <p>Wait 20 seconds. The rules card now has a new card with that question as the heading. No code needed. Add as many <code>rule_</code> rows as you want; they show in name order.</p>
+  </div>
+
+  <div class="try">
+    <h3>3. Add a new chat command</h3>
+    <p>Say you want <code>!split</code> to show the pool ticker too. Open <code>ticker.html</code>, scroll to the very bottom, and find:</p>
+    <pre>&lt;script&gt;BRChat.commandToggle('pool', document.getElementById('tick'));&lt;/script&gt;</pre>
+    <p>Copy that line and paste it right under itself, changing <code>pool</code> to <code>split</code>:</p>
+    <pre>&lt;script&gt;BRChat.commandToggle('<b>split</b>', document.getElementById('tick'));&lt;/script&gt;</pre>
+    <p>Save. Now <code>!pool</code> and <code>!split</code> both bring up the ticker. Any word works, as long as it is letters and numbers. The same line in <code>board.html</code> or <code>rules.html</code> gives those pages a new command.</p>
+  </div>
+
+  <h2>Get your own copy, free</h2>
+  <p>GitHub keeps the files, and GitHub Pages turns them into a website for free. Your own copy is called a fork.</p>
+  <ol class="steps">
+    <li>Make a free account at <a href="https://github.com/signup" rel="noopener">github.com</a> if you do not have one.</li>
+    <li>Open <a href="https://github.com/CrandellWS/battle-royale-tracker" rel="noopener">the tracker on GitHub</a> and click <b>Fork</b> near the top right, then <b>Create fork</b>.</li>
+    <li>In your fork, click <b>Settings</b> (top menu), then <b>Pages</b> (left menu).</li>
+    <li>Under Build and deployment, set Source to <b>Deploy from a branch</b>, Branch to <b>main</b>, folder <b>/ (root)</b>. Click <b>Save</b>.</li>
+    <li>Wait a minute or two and refresh. Your link appears at the top: <code>https://your-name.github.io/battle-royale-tracker/</code></li>
+    <li>To change a file: open it in your fork, click the pencil icon, edit, then <b>Commit changes</b>. Your site updates a minute later.</li>
+  </ol>
+  <p>Broke something? Every change is saved. Open the file, click <b>History</b>, and you can see and copy back any earlier version.</p>
+
+  <h2>Ask an AI to change it</h2>
+  <p>These files are small and plain, which makes them easy for an AI assistant to work on. Paste the whole file, say what you want to see on stream, and ask for the full changed file back. Some prompts that work:</p>
+  <div class="prompt"><p>"Here is <code>assets/theme.css</code> from my Battle Royale Tracker. Add a new theme called candy with pink and mint, built the same way as the december theme. Give me the whole new block to paste in."</p></div>
+  <div class="prompt"><p>"Here is <code>rules.html</code>. Change the budget card so it says the budget is per player per day, and keep everything else the same. Send me the full file."</p></div>
+  <div class="prompt"><p>"Here is <code>board.html</code>. I want the day doors to show the date under the day number, from the date column in my sheet. What exactly do I change?"</p></div>
+  <p>Then try it: paste the change, reload the page, and look. If it is not right, tell the AI what you see. That loop, change, look, adjust, is all programming really is.</p>
+
+  <p style="margin-top:48px"><a href="board.html?battles=sheet/battles.csv&amp;settings=sheet/settings.csv&amp;responses=sheet/responses.csv">Open the demo board</a> &nbsp; <a href="index.html?demo=1">Back to the link builder</a></p>
+</main>
+</body>
+</html>

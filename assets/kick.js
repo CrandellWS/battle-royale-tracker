@@ -14,6 +14,19 @@
  *
  * URL: ?kick=<channel name>  and/or  ?kickroom=<chatroom id> (use the id when the lookup is blocked).
  */
+/* How Kick chat reaches this page, in plain words:
+ *   Kick's website shows chat using a service called Pusher. Pusher keeps a WebSocket open: a phone
+ *   line between the page and Pusher that stays connected, so new messages arrive the moment they
+ *   are typed instead of the page asking every few seconds. This file opens that same line for
+ *   YOUR chatroom and only listens.
+ *
+ *   What we send down the line, ever: "subscribe" (which chatroom), "ping" and "pong" (are you
+ *   still there? yes). Nothing else. There is no code here that could post a message.
+ *
+ *   The "key" is a public app name Kick gives Pusher, not a password. Kick changes it now and then;
+ *   when it does, Pusher closes the line with code 4001, and we read the new key from
+ *   kick-key.json and reconnect. So a key change is a one-line file edit, not a code change.
+ */
 (function () {
   'use strict';
   var P = new URLSearchParams(location.search);
@@ -60,6 +73,8 @@
     clearTimeout(watchT); clearTimeout(pingT);
     if (ws) { var w = ws; ws = null; w.onopen = w.onclose = w.onmessage = w.onerror = null; try { w.close(); } catch (e) { /* already closed */ } }
   }
+  // schedule() waits a bit and reconnects: 1s, 2s, 4s... up to 30s. Waiting longer each time
+  // ("backoff") means a Kick outage is not hammered by thousands of overlays at once.
   function schedule(why) {
     if (!want) return; drop();
     var d = Math.min(30000, 1000 * Math.pow(2, Math.min(tries++, 5)));
@@ -89,6 +104,9 @@
     });
   }
 
+  // connect() opens the WebSocket. bump() is a watchdog: every message resets a timer, and if the
+  // line goes quiet for too long we ping, and if nobody answers we reconnect. Lines can die silently
+  // (Wi-Fi blips, laptop sleep), and this is how we notice.
   function connect(my) {
     var w; try { w = new WebSocket(wsUrl(key, cluster)); } catch (e) { return schedule('socket error'); }
     ws = w; opens++;
@@ -135,7 +153,12 @@
     });
   }
 
-  /* ---------- one chat line ---------- */
+  /* ---------- one chat line ----------
+   * Everything in chat is typed by strangers, so we treat it as untrusted:
+   *   - cleanName keeps only letters, numbers, _ . - and cuts names at 25 characters
+   *   - messages over 500 characters are ignored, emotes are stripped
+   *   - nothing here ever goes into the page as HTML; the pages use textContent, which shows
+   *     text exactly as typed and never runs it */
   var cleanName = function (n) { return String(n || '').normalize('NFKC').replace(/[^\p{L}\p{N}_.-]/gu, '').trim().slice(0, 25); };
   function handle(env) {
     if (!env || env.event !== 'App\\Events\\ChatMessageEvent') return;
@@ -173,7 +196,12 @@
   };
 })();
 
-/* ---------- shared chat logic: entries and display commands ---------- */
+/* ---------- shared chat logic: entries and display commands ----------
+ * BRKick (above) hears chat lines. BRChat (below) decides what they mean:
+ *   - the keyword (e.g. !br) adds a name to the entrant list, once per name
+ *   - any !word that a page asked for (commandToggle) shows that page for a while
+ * The entrant list lives in localStorage, the browser's small notebook, so the entrants overlay
+ * and your draw dock see the same list. */
 (function () {
   'use strict';
   var P = new URLSearchParams(location.search);
@@ -215,7 +243,7 @@
 
   if (K.enabled) K.onLine(function (line) {
     if (isEntry(line.text, keyword)) { addEntrant(line.user); return; }
-    var m = /^!(rules|pool|bracket)\b/i.exec(line.text);
+    var m = /^!([a-z0-9]{2,20})\b/i.exec(line.text); // any !word; only words a page asked for do anything
     if (!m) return;
     var c = m[1].toLowerCase(), now = Date.now();
     if (!cmdCbs[c] || (lastCmd[c] && now - lastCmd[c] < cooldown)) return; // per-command cooldown
@@ -223,7 +251,10 @@
     cmdCbs[c].forEach(function (f) { try { f(line); } catch (e) { /* ignore */ } });
   });
 
-  /* Unbiased crypto pick of n distinct entrants. */
+  /* The draw. crypto.getRandomValues is the browser's secure random number source, the same kind
+     used for passwords, so nobody can predict or nudge it. The "max" line throws away the few
+     numbers that would make some names a tiny bit likelier than others (it keeps the draw exactly fair).
+     Picked names are removed from the pool, so the two picks are always two different people. */
   function draw(n, exclude) {
     var ex = {}; (exclude || []).forEach(function (x) { ex[String(x).toLowerCase()] = true; });
     var pool = load().list.filter(function (x) { return !ex[x.n.toLowerCase()]; }).map(function (x) { return x.n; });

@@ -107,6 +107,21 @@ const ok = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!
     await p.close();
   }
 
+  // 4b. learn.html exercises: a new !word command, a rule_ row in Settings, the --title setting
+  const ex = await ctx.newPage(); watch(ex, 'exercises');
+  await ex.route('**/sheet/settings.csv*', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()) + 'rule_twice,"Can I enter twice? No, one entry per name."\n' }); });
+  await ex.goto(base + `rules.html?kickroom=${room}&chatonly=1&rotate=60&${sheet}`, { waitUntil: 'load' });
+  await ex.waitForTimeout(1200);
+  await ex.evaluate(() => { const s = document.createElement('script'); s.textContent = "BRChat.commandToggle('split', document.getElementById('card'));"; document.body.appendChild(s); });
+  await ex.evaluate(() => BRKick.inject('Asker', '!split'));
+  const splitShown = await ex.evaluate(() => document.getElementById('card').classList.contains('chat-shown'));
+  ok(splitShown, 'exercise 3: a pasted commandToggle line makes !split work');
+  const cards = await ex.evaluate(() => document.querySelectorAll('.dots i').length);
+  ok(cards === 7, 'exercise 2: a rule_ row adds a rules card (' + cards + ' cards)');
+  const title = await ex.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--title').trim());
+  ok(title === '#eef4f0', 'exercise 1: --title setting exists (' + title + ')');
+  await ex.close();
+
   // 5. Channel name only (no chatroom id): Kick's lookup may be blocked; the page must say what to do
   const lk = await ctx.newPage();
   const lkErr = []; lk.on('console', m => { if (m.type() === 'error') lkErr.push(m.text()); });

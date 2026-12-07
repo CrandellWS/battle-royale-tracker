@@ -13,6 +13,7 @@ const shots = [
   ['share', 'share.html?' + data, 1640, 1000, 3000],
   ['review', 'review.html?' + data, 680, 760, 2500],
   ['setup', 'index.html?sheet=https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit', 800, 1080, 1500],
+  ['learn', 'learn.html', 900, 1300, 1200],
   ['stalled', 'board.html?battles=sheet/missing.csv&refresh=5', 1280, 440, 2500],
 ];
 (async () => {
@@ -25,7 +26,7 @@ const shots = [
     page.on('pageerror', e => errs.push(String(e)));
     await page.goto(base + path, { waitUntil: 'load' });
     await page.waitForTimeout(wait);
-    await page.screenshot({ path: `docs/${name}.png`, omitBackground: !/share|review|setup/.test(name) });
+    await page.screenshot({ path: `docs/${name}.png`, omitBackground: !/share|review|setup|learn/.test(name) });
     console.log((errs.length ? 'FAIL ' : 'ok   ') + name + (errs.length ? '  ' + errs.join(' | ') : ''));
     bad += errs.length; await page.close();
   }

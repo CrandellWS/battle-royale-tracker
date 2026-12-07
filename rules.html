@@ -42,7 +42,13 @@
     list.push({ q: 'Who moves on?', a: 'Whoever pulls the higher total that day advances. Scores reset every round.' + (s.auto_entry_list.length ? ' <b>' + s.auto_entry_list.map(E).join('</b> and <b>') + '</b> start in round 2.' : '') });
     list.push({ q: 'Where does the money go?', a: 'Everything both players win goes into the prize pool. <b>' + s.house_cut_pct + '%</b> goes to the monthly leaderboard, the rest waits for the final.' });
     list.push({ q: 'How is the final split?', a: 'The last two players split the pool <b>' + s.split_winner_pct + '/' + s.split_runner_pct + '</b>. Right now that is <b>' + M(m.first, s) + '</b> and <b>' + M(m.second, s) + '</b>.' });
-    if (s.rule_extra) list.push({ q: 'Anything else?', a: E(s.rule_extra) });
+    // Every Settings row whose key starts with rule_ becomes its own card, in name order.
+    // Write "Question? Answer" and the question becomes the heading; otherwise it is under "Anything else?".
+    Object.keys(s).filter(function (k) { return /^rule_/.test(k) && String(s[k]).trim(); }).sort().forEach(function (k) {
+      var v = String(s[k]).trim(), i = v.indexOf('?');
+      if (i > 0 && i < 90 && i < v.length - 1) list.push({ q: E(v.slice(0, i + 1)), a: E(v.slice(i + 1).trim()) });
+      else list.push({ q: 'Anything else?', a: E(v) });
+    });
     return list;
   }
   function show(animate) {

@@ -19,6 +19,16 @@ Free stream overlays for a month-long giveaway battle royale, run from a Google 
 
 That is all. Everything below is optional.
 
+## Learn how it works, build your own
+
+Open **[learn.html](learn.html)** ([hosted](https://crandellws.github.io/battle-royale-tracker/learn.html)).
+It is a short, friendly tour for spreadsheet people: one picture of how the pieces fit, what each
+file does, three small changes to try yourself (a colour, a new rule card from the sheet, a new chat
+command), how to get your own free copy on GitHub Pages, and prompts that work when you ask an AI
+to change it. The code itself is commented for learners, starting with `assets/core.js`.
+
+![How it works](docs/learn.png)
+
 ![Battle board](docs/board.png)
 
 | | |
@@ -210,6 +220,7 @@ board.html ticker.html rules.html winner.html   OBS browser sources
 share.html                                      PNG card for X
 review.html                                     streamer dock for Form problems
 index.html                                      link builder
+learn.html                                      how it works, and how to change it yourself
 assets/core.js                                  sheet reading, maths, Form checks, stall handling
 assets/theme.css                                themes (fonts load from Google Fonts)
 sheet/                                          CSV template, sample data, Code.gs, SCHEMA.md

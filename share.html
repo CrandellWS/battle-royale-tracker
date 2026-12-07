@@ -56,7 +56,7 @@
     x.fillStyle = gold; x.fillRect(0, 0, 16, 900);
 
     // header
-    x.textBaseline = 'alphabetic'; x.fillStyle = text; x.fillText(fit(s.title, 1200, '900 92px ' + D), 70, 130);
+    x.textBaseline = 'alphabetic'; x.fillStyle = v('--title') || text; x.fillText(fit(s.title, 1200, '900 92px ' + D), 70, 130);
     if (s.subtitle) { x.fillStyle = muted; x.font = '500 28px ' + B; x.fillText(s.subtitle, 72, 178); }
     x.textAlign = 'right'; x.fillStyle = gold; x.font = '800 34px ' + D; x.fillText('Day', 1440, 128 - 0);
     x.font = '900 96px ' + D; x.fillText(String(m.today ? m.today.day : m.daysDone), 1530, 130);

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://kick.com wss://*.pusher.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Entrants</title>
+<meta name="viewport" content="width=560">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  /* Browser source: 560 x 420. Needs ?kick=<channel> (or ?kickroom=<id>). */
+  .card { width: 560px; height: 420px; box-sizing: border-box; padding: 22px 26px 20px; background: var(--panel);
+    border-radius: 16px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .how { font: 800 34px/1.05 var(--display); }
+  .how kbd { font: 900 34px/1 var(--display); background: var(--gold); color: var(--ink); padding: 2px 10px 1px; border-radius: 7px; }
+  .count { text-align: right; }
+  .count b { display: block; font: 900 58px/0.9 var(--display); color: var(--gold); }
+  .count span { font: 600 13px/1.2 var(--body); color: var(--muted); }
+  .note { font: 500 13px/1.35 var(--body); color: var(--muted); margin-top: 8px; min-height: 0; }
+  .names { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; overflow: hidden; flex: 1; }
+  .names span { font: 700 17px/1 var(--display); padding: 6px 9px 5px; border-radius: 6px; background: var(--door); color: var(--text); max-width: 100%; overflow-wrap: anywhere; }
+  .names span.new { animation: pop .8s cubic-bezier(.2,1.4,.3,1) both; box-shadow: inset 0 0 0 1px var(--gold); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
+  .drawn { position: absolute; inset: 0; background: var(--ink); display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 24px; box-sizing: border-box; }
+  .drawn.show { display: flex; animation: pop .7s cubic-bezier(.2,1.3,.3,1) both; }
+  .drawn .k { font: 700 18px/1 var(--body); color: var(--gold); margin-bottom: 16px; }
+  .drawn .p { font: 900 54px/1 var(--display); max-width: 100%; }
+  .drawn .vs { font: 900 26px/1.4 var(--display); color: var(--muted); }
+  .state { position: absolute; left: 26px; bottom: 10px; font: 500 12px/1.2 var(--body); color: var(--muted); }
+  .state[data-s="on"], .state[data-s="idle"] { display: none; }
+  .state[data-s="bad"] { color: #ff9b9b; }
+</style>
+</head>
+<body>
+<div class="stage"><section class="card" aria-live="polite">
+  <div class="top"><div class="how" id="how"></div><div class="count"><b id="n">0</b><span>entered</span></div></div>
+  <div class="note" id="note"></div>
+  <div class="names" id="names"></div>
+  <div class="drawn" id="drawn"><div class="k">Drawn for the next battle</div><div class="p" id="pa"></div><div class="vs">vs</div><div class="p" id="pb"></div></div>
+  <div class="state" id="state"></div>
+</section></div>
+<script src="assets/core.js"></script>
+<script src="assets/kick.js"></script>
+<script>
+(function () {
+  // Everything from chat goes in with textContent only.
+  var P = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var shown = {}, firstPaint = true, lastDrawAt = 0, drawT = null;
+  function setHow(kw) {
+    var how = $('how'); how.textContent = 'Type ';
+    var k = document.createElement('kbd'); k.textContent = '!' + kw; how.appendChild(k);
+    how.appendChild(document.createTextNode(' to enter'));
+  }
+  var notes = { followers: 'Followers and subs only. Checked by hand at the draw: chat cannot show who follows.', subs: 'Subs only. Checked by hand at the draw: chat cannot show who is subscribed.' };
+  $('note').textContent = notes[P.get('note')] || '';
+  setHow(BRChat.setKeyword({ keyword: P.get('keyword') || 'BR' }));
+  if (BR.cfg.battles || BR.cfg.api) BR.start(function (m, info) { if (!info.empty) setHow(BRChat.setKeyword(m.settings)); });
+  BRKick.onState(function (st) {
+    var el = $('state'); el.dataset.s = BRKick.enabled ? st.s : 'bad';
+    el.textContent = BRKick.enabled ? st.text : 'Add your Kick channel to this link: kick=<channel name>';
+  });
+  BRChat.onEntries(function (d) {
+    var list = d.list.slice().reverse(), box = $('names'), max = 60;
+    $('n').textContent = String(d.list.length);
+    box.textContent = '';
+    list.slice(0, max).forEach(function (x) {
+      var s = document.createElement('span'); s.textContent = x.n;
+      if (!firstPaint && !shown[x.n]) s.className = 'new';
+      shown[x.n] = 1; box.appendChild(s);
+    });
+    // newest first; older names past the bottom edge are simply hidden (the count shows the total)
+    firstPaint = false;
+    if (d.draw && d.draw.picks && d.draw.picks.length && d.draw.at !== lastDrawAt && Date.now() - d.draw.at < 30000) {
+      lastDrawAt = d.draw.at;
+      $('pa').textContent = d.draw.picks[0] || ''; $('pb').textContent = d.draw.picks[1] || 'No second entrant';
+      BR.fit($('pa'), 54, 26, 1); BR.fit($('pb'), 54, 26, 1);
+      $('drawn').className = 'drawn show'; clearTimeout(drawT);
+      drawT = setTimeout(function () { $('drawn').className = 'drawn'; }, Math.max(5, parseFloat(P.get('hold')) || 12) * 1000);
+    }
+  });
+})();
+</script>
+</body>
+</html>

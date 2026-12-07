@@ -47,10 +47,52 @@ overlay links on your computer; the site has no server and stores nothing.
 | `winner.html` | 1920 x 1080 | Pops up by itself when you mark a day `done`. The final day gets a champion card |
 | `share.html` | open in Chrome | A 1600 x 900 standings card with a Download PNG button, sized for X |
 | `review.html` | OBS custom dock | Only you see it: Form entries that failed the checks |
+| `entrants.html` | 560 x 420 | Kick chat entries as they come in, with the keyword to type, then the drawn pair |
+| `draw.html` | OBS custom dock | Only you see it: the entrant list, Remove buttons and a **Draw 2** button |
 | `index.html` | | The link builder |
 
 Long names fit: every name shrinks to fit its space, and wraps to two lines on the day doors,
 so a 25 character Kick name shows in full.
+
+## Optional: Kick chat (read-only)
+
+Type your Kick channel name in the link builder and the overlays read your chat. No bot, no login.
+
+- **Entries:** viewers type the keyword (`keyword` in Settings, `!br` in the template) and land on the
+  `entrants.html` list. Each name counts once, however often they type it.
+- **Draw:** in the `draw.html` dock, click **Draw 2**. It picks two different entrants with your
+  browser's secure random numbers, can skip anyone already in the bracket, shows the pair on the
+  entrants overlay, and copies a row like `12,,3,NameOne,NameTwo,,,,next,` to paste into `Battles`.
+  Nothing is written to your Sheet for you.
+- **Commands:** `!bracket` shows the board, `!pool` the ticker, `!rules` the rules card. Tick
+  *Keep them hidden until chat asks* in the link builder and they wait off screen, show for 15
+  seconds (`showfor`), and each command then rests for 60 seconds (`cooldown`) so chat cannot spam it.
+
+**It never posts in your chat.** It only listens, so viewers get no reply in chat; the answer is
+what appears on stream. If you want a reply line too, add a timed message in your chat bot.
+
+**Followers or subs only?** Kick's public chat feed does not say who follows or subscribes, so the
+tracker cannot check it. Pick the option in the link builder to show the rule on the entrants
+overlay, and check the two drawn names yourself before you announce them (Remove, then draw again).
+
+**If the overlays say Kick blocked the lookup:** Kick sometimes refuses to tell other sites your
+chatroom ID. Find it once (open `https://kick.com/api/v2/channels/<your channel>` in your browser
+and look for `"chatroom":{"id":`) and type it in the *Kick chatroom ID* box.
+
+**If Kick changes its chat key:** the overlays read the current key from `kick-key.json` next to
+the pages each time they connect, and again when Kick refuses the old one (close code 4001). The
+hosted copy keeps that file current; a self-hosted copy updates the one line in it. Set
+`"disabled": true` there to switch chat reading off.
+
+Chat reading uses Kick's public, undocumented chat feed, the same one kick.com's own page uses.
+Kick can change it without notice. Everything from chat is treated as untrusted text: names are
+cleaned and only shown as plain text, and only the keyword and the three commands do anything.
+
+![Entrants from chat](docs/entrants.png)
+
+| | |
+|---|---|
+| ![Drawn pair](docs/entrants-drawn.png) | ![Draw dock](docs/draw.png) |
 
 ## URL options
 
@@ -69,10 +111,18 @@ so a 25 character Kick name shows in full.
 | `scale` | `0.75` | Shrink or grow any overlay, 0.25 to 3 |
 | `dot` | `0` | Hide the small sync dot |
 | `responses` | `0` | Do not read a Responses tab |
+| `kick` | `yourchannel` | Read this Kick channel's chat |
+| `kickroom` | `12345678` | Kick chatroom ID, when Kick blocks the lookup |
+| `chatonly` | `1` | Board, ticker and rules card stay hidden until `!bracket`, `!pool`, `!rules` |
+| `showfor` | `15` | Seconds a chat command keeps its overlay on screen |
+| `cooldown` | `60` | Seconds before the same command works again |
+| `note` | `followers`, `subs` | Entrants overlay: show who may enter (checked by you, not by the tracker) |
 
 The overlays only read from Google Sheets (`docs.google.com/spreadsheets`), Apps Script
-(`script.google.com/macros`) or files next to the page. Any other link is refused with a message,
-so an edited overlay link cannot point your OBS at someone else's server.
+(`script.google.com/macros`) or files next to the page, plus Kick (`kick.com` channel lookup and
+`ws-<cluster>.pusher.com` chat feed) when you add a Kick channel. Any other sheet link is refused
+with a message, and every page carries a Content Security Policy that blocks other hosts, so an
+edited overlay link cannot point your OBS at someone else's server.
 
 ## When the sheet stalls
 
@@ -146,7 +196,12 @@ and markup in the sheet stay inert, and refreshes the screenshots in `docs/`:
 
 ```bash
 PW=/path/to/node_modules/playwright-core node test/shoot.cjs http://127.0.0.1:8742/
+PW=/path/to/node_modules/playwright-core node test/chat.cjs http://127.0.0.1:8742/ <chatroom id> <channel>
 ```
+
+`test/chat.cjs` subscribes to a public chatroom (it sends only the subscribe and keep-alive
+frames, never a chat message), then feeds pretend chat lines through `BRKick.inject` to check
+entries, the draw and the commands.
 
 ## Files
 
@@ -158,7 +213,10 @@ index.html                                      link builder
 assets/core.js                                  sheet reading, maths, Form checks, stall handling
 assets/theme.css                                themes (fonts load from Google Fonts)
 sheet/                                          CSV template, sample data, Code.gs, SCHEMA.md
+assets/kick.js                                  read-only Kick chat, entries, draw, commands
+kick-key.json                                   Kick's current public chat key (hand-off file)
 test/shoot.cjs                                  headless checks and screenshots
+test/chat.cjs                                   Kick chat checks (subscribes read-only, simulated chat)
 ```
 
 Sample names in `sheet/` are made up.

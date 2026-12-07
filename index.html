@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://kick.com wss://*.pusher.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Battle Royale Tracker, get your overlay links</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="assets/theme.css">
@@ -44,6 +45,14 @@
     <div><label for="refresh">Check the sheet every</label><select id="refresh"><option value="10">10 seconds</option><option value="20" selected>20 seconds</option><option value="60">1 minute</option></select></div>
   </div>
 
+  <label for="kick">Your Kick channel <small>(optional: lets chat enter with the keyword and use !rules, !pool, !bracket)</small></label>
+  <input id="kick" placeholder="yourchannel" autocomplete="off" spellcheck="false">
+  <div class="row">
+    <div><label for="kickroom">Kick chatroom ID <small>(only if the overlays say Kick blocked the lookup)</small></label><input id="kickroom" inputmode="numeric" placeholder="e.g. 12345678"></div>
+    <div><label for="entry">Who can enter</label><select id="entry"><option value="">Anyone in chat</option><option value="followers">Followers and subs (you check at the draw)</option><option value="subs">Subs only (you check at the draw)</option></select></div>
+  </div>
+  <label><input type="checkbox" id="chatonly" style="width:auto"> Keep the board, ticker and rules card hidden until chat asks with !bracket, !pool or !rules</label>
+
   <details>
     <summary>Tab names, or other ways to connect</summary>
     <div class="row">
@@ -72,7 +81,9 @@
     ['rules.html', 'Rules card', 'Browser source, 560 x 300'],
     ['winner.html', 'Winner pop-up', 'Browser source, 1920 x 1080'],
     ['share.html', 'Picture for X', 'Open in your browser'],
-    ['review.html', 'Needs review', 'OBS Docks, Custom Browser Docks']
+    ['review.html', 'Needs review', 'OBS Docks, Custom Browser Docks'],
+    ['entrants.html', 'Entrants from chat', 'Browser source, 560 x 420', true],
+    ['draw.html', 'Draw 2 players', 'OBS Docks, Custom Browser Docks', true]
   ];
   var $ = function (id) { return document.getElementById(id); };
   var Q = new URLSearchParams(location.search);
@@ -100,8 +111,14 @@
     var out = $('out'); out.textContent = '';
     if (!ok) return;
     q.set('refresh', $('refresh').value); q.set('theme', $('theme').value);
+    var kick = $('kick').value.trim().toLowerCase().replace(/^.*kick\.com\//, '').replace(/[^a-z0-9_-]/g, ''), room = $('kickroom').value.replace(/\D/g, '');
+    if (kick) q.set('kick', kick); if (room) q.set('kickroom', room);
+    var hasKick = !!(kick || room);
+    if (hasKick && $('entry').value) q.set('note', $('entry').value);
+    if (hasKick && $('chatonly').checked) q.set('chatonly', '1');
     var base = location.href.replace(/[^/]*(\?.*)?(#.*)?$/, '');
     pages.forEach(function (p) {
+      if (p[3] && !hasKick) return; // chat pages need a Kick channel
       var u = base + p[0] + '?' + q.toString();
       var li = document.createElement('li'), b = document.createElement('b'), sp = document.createElement('span'),
         btn = document.createElement('button'), a = document.createElement('a');

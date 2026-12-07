@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://kick.com wss://*.pusher.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Battle board</title>
 <meta name="viewport" content="width=1280">
 <link rel="stylesheet" href="assets/theme.css">
@@ -73,6 +74,7 @@
 <body>
 <div class="stage"><section class="board" id="board" aria-live="polite"></section></div>
 <script src="assets/core.js"></script>
+<script src="assets/kick.js"></script>
 <script>
 (function () {
   var $ = document.getElementById('board'), M = function () { return BR.esc(BR.money.apply(null, arguments)); }, E = BR.esc, seen = null;
@@ -120,5 +122,6 @@
   BR.start(render);
 })();
 </script>
+<script>BRChat.commandToggle('bracket', document.getElementById('board'));</script>
 </body>
 </html>

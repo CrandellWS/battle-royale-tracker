@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://kick.com wss://*.pusher.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Draw</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  /* Streamer only: add under OBS Docks > Custom Browser Docks. Needs ?kick=<channel> (or ?kickroom=<id>). */
+  html, body { background: var(--ink); overflow: auto; }
+  main { max-width: 560px; padding: 16px 16px 40px; }
+  h1 { font: 900 30px/1 var(--display); margin: 0 0 6px; }
+  .state { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .state[data-s="on"] { color: #8fe0ae; } .state[data-s="bad"] { color: #ff9b9b; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .count { font: 800 22px var(--display); margin-right: auto; }
+  label { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  input[type=number], input[type=text] { width: 70px; font: 15px var(--body); padding: 7px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--ink-2); color: var(--text); }
+  button { font: 700 15px var(--body); padding: 10px 16px; border-radius: 8px; border: 0; cursor: pointer; background: var(--ink-2); color: var(--text); }
+  button.go { background: var(--gold); color: var(--ink); font-size: 17px; padding: 12px 22px; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .picks { margin: 14px 0; padding: 14px; border-radius: 10px; background: var(--ink-2); display: none; }
+  .picks.show { display: block; }
+  .picks .names { font: 900 30px/1.1 var(--display); color: var(--gold); overflow-wrap: anywhere; }
+  .picks code { display: block; margin-top: 10px; font-size: 13px; color: var(--text); background: var(--ink); padding: 8px; border-radius: 6px; overflow-wrap: anywhere; }
+  .picks .msg { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 4px; max-height: 360px; overflow: auto; }
+  li { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--ink-2); border-radius: 6px; font: 700 16px var(--display); }
+  li button { font: 600 12px var(--body); padding: 4px 8px; background: transparent; color: var(--muted); }
+  .help { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Draw two players</h1>
+  <div class="state" id="state" role="status"></div>
+  <div class="row">
+    <div class="count" id="count">0 entered</div>
+    <label>Day <input type="number" id="day" min="1" value="1"></label>
+    <label>Round <input type="text" id="round" value="1"></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="go" id="go" type="button">Draw 2</button>
+    <label><input type="checkbox" id="skip" checked> Skip players already in the bracket</label>
+  </div>
+  <div class="picks" id="picks" aria-live="polite">
+    <div class="names" id="pnames"></div>
+    <code id="csv"></code>
+    <div class="msg" id="pmsg"></div>
+    <button type="button" id="copy" style="margin-top:8px">Copy row again</button>
+  </div>
+  <ul id="list"></ul>
+  <div class="row" style="margin-top:10px"><button type="button" id="clear">Clear the list</button></div>
+  <p class="help" id="help"></p>
+</main>
+<script src="assets/core.js"></script>
+<script src="assets/kick.js"></script>
+<script>
+(function () {
+  // Names come from chat: textContent only, and the CSV row is built from cleaned names.
+  var P = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var bracketNames = [], csvRow = '';
+  var kw = BRChat.setKeyword({ keyword: P.get('keyword') || 'BR' });
+  function help() {
+    $('help').textContent = 'Viewers enter by typing !' + BRChat.keyword + ' in your Kick chat. This list only reads chat: it never posts, and it cannot tell followers or subs apart, so check that yourself before you draw. Remove anyone who should not be in. The draw uses your browser\'s secure random numbers. Paste the copied row into the Battles tab.';
+  }
+  help();
+  if (BR.cfg.battles || BR.cfg.api) BR.start(function (m, info) {
+    if (info.empty) return;
+    BRChat.setKeyword(m.settings); help();
+    bracketNames = []; m.battles.forEach(function (b) { [b.a, b.b].forEach(function (n) { if (!BR.isTBD(n)) bracketNames.push(n); }); });
+    var next = m.battles.filter(function (b) { return BR.isTBD(b.a) || BR.isTBD(b.b); })[0];
+    if (next && !$('day').dataset.touched) { $('day').value = next.day; $('round').value = next.round || '1'; }
+  });
+  $('day').addEventListener('input', function () { $('day').dataset.touched = '1'; });
+  BRKick.onState(function (st) {
+    $('state').dataset.s = BRKick.enabled ? st.s : 'bad';
+    $('state').textContent = BRKick.enabled ? st.text : 'Add your Kick channel to this link: kick=<channel name>, or kickroom=<chatroom ID> if Kick blocks the lookup.';
+  });
+  BRChat.onEntries(function (d) {
+    $('count').textContent = d.list.length + ' entered';
+    var ul = $('list'); ul.textContent = '';
+    d.list.slice().reverse().forEach(function (x) {
+      var li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button');
+      s.textContent = x.n; b.type = 'button'; b.textContent = 'Remove';
+      b.addEventListener('click', function () { BRChat.remove(x.n); });
+      li.appendChild(s); li.appendChild(b); ul.appendChild(li);
+    });
+    $('go').disabled = d.list.length === 0;
+  });
+  function cell(n) { n = String(n); return /^[=+\-@]/.test(n) ? "'" + n : n; } // never a formula when pasted
+  function copy() {
+    if (!csvRow) return;
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(csvRow) : Promise.reject())
+      .then(function () { $('pmsg').textContent = 'Copied. Paste it into the Battles tab (Edit, Paste special, Split text to columns).'; },
+            function () { $('pmsg').textContent = 'Select the row above and copy it.'; });
+  }
+  $('go').addEventListener('click', function () {
+    var picks = BRChat.draw(2, $('skip').checked ? bracketNames : []);
+    $('picks').className = 'picks show';
+    if (!picks.length) { $('pnames').textContent = 'No one left to draw'; $('csv').textContent = ''; csvRow = ''; return; }
+    $('pnames').textContent = picks[0] + ' vs ' + (picks[1] || 'TBD');
+    var day = Math.max(1, parseInt($('day').value, 10) || 1), round = String($('round').value || '').replace(/[^a-z0-9 -]/gi, '').slice(0, 12);
+    csvRow = [day, '', round, cell(picks[0]), cell(picks[1] || 'TBD'), '', '', '', 'next', ''].join(',');
+    $('csv').textContent = csvRow;
+    copy();
+  });
+  $('copy').addEventListener('click', copy);
+  $('clear').addEventListener('click', function () { if (confirm('Clear every entrant from the list?')) BRChat.clear(); });
+})();
+</script>
+</body>
+</html>

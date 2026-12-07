@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Share graphic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  html, body { background: #1a1c1e; overflow: auto; }
+  main { padding: 20px; max-width: 1640px; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; color: #dfe3e6; font-size: 15px; flex-wrap: wrap; }
+  .bar h1 { font: 800 26px/1 var(--display); margin: 0 12px 0 0; color: #fff; }
+  button, select { font: 600 15px var(--body); padding: 9px 16px; border-radius: 8px; border: 0; cursor: pointer; }
+  button { background: var(--gold); color: var(--ink); }
+  button:focus-visible, select:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  canvas { width: 100%; max-width: 1600px; height: auto; display: block; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .hint { color: #9aa3a8; font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <h1>Standings card for X</h1>
+    <label>Theme <select id="theme"><option value="december">December</option><option value="knockout">Knockout</option><option value="frost">Frost</option></select></label>
+    <button id="dl" type="button">Download PNG</button>
+  </div>
+  <canvas id="c" width="1600" height="900" aria-label="Standings graphic"></canvas>
+  <p class="hint">1600 x 900, the size X shows uncropped. Redraws when the sheet changes.</p>
+</main>
+<script src="assets/core.js"></script>
+<script>
+(function () {
+  var c = document.getElementById('c'), x = c.getContext('2d'), M = BR.money, model = null;
+  var sel = document.getElementById('theme'); sel.value = BR.cfg.theme;
+  sel.onchange = function () { document.documentElement.dataset.theme = sel.value; draw(); };
+  function v(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function fit(t, max, font) { x.font = font; if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '...').width > max) t = t.slice(0, -1); return t + '...'; }
+  function rr(X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+  var D = "'Big Shoulders Display', Impact, sans-serif", B = "'Instrument Sans', system-ui, sans-serif";
+
+  function draw() {
+    if (!model) return;
+    var m = model, s = m.settings, ink = v('--ink'), gold = v('--gold'), gold2 = v('--gold-2'), text = v('--text'), muted = v('--muted'), door = v('--door'), hot = v('--hot'), line = v('--line');
+    x.fillStyle = ink; x.fillRect(0, 0, 1600, 900);
+    // diagonal ribbon texture, very faint
+    x.save(); x.globalAlpha = .05; x.strokeStyle = gold; x.lineWidth = 18;
+    for (var i = -900; i < 1600; i += 64) { x.beginPath(); x.moveTo(i, 900); x.lineTo(i + 900, 0); x.stroke(); }
+    x.restore();
+    x.fillStyle = gold; x.fillRect(0, 0, 16, 900);
+
+    // header
+    x.textBaseline = 'alphabetic'; x.fillStyle = text; x.font = '900 92px ' + D; x.fillText(fit(s.title, 1060, '900 92px ' + D), 70, 130);
+    if (s.subtitle) { x.fillStyle = muted; x.font = '500 28px ' + B; x.fillText(s.subtitle, 72, 178); }
+    x.textAlign = 'right'; x.fillStyle = gold; x.font = '800 34px ' + D; x.fillText('Day', 1440, 128 - 0);
+    x.font = '900 96px ' + D; x.fillText(String(m.today ? m.today.day : m.daysDone), 1530, 130);
+    x.fillStyle = muted; x.font = '600 26px ' + B; x.fillText('of ' + m.totalDays, 1530, 172); x.textAlign = 'left';
+
+    // left: pool
+    x.fillStyle = muted; x.font = '600 26px ' + B; x.fillText('Prize pool after ' + s.house_cut_pct + '% leaderboard cut', 72, 282);
+    x.fillStyle = gold; x.font = '900 168px ' + D; x.fillText(M(m.after, s), 66, 452);
+    [[s.split_winner_pct + '% to 1st', m.first], [s.split_runner_pct + '% to 2nd', m.second]].forEach(function (r, k) {
+      var Y = 572 + k * 96; rr(72, Y - 62, 560, 80, 12); x.fillStyle = door; x.fill();
+      x.fillStyle = muted; x.font = '600 26px ' + B; x.fillText(r[0], 100, Y - 12);
+      x.textAlign = 'right'; x.fillStyle = text; x.font = '800 52px ' + D; x.fillText(M(r[1], s), 608, Y - 6); x.textAlign = 'left';
+    });
+    x.fillStyle = muted; x.font = '500 24px ' + B;
+    x.fillText(M(m.pool, s) + ' paid out over ' + m.daysDone + ' days', 72, 744);
+    if (m.biggest) x.fillText('Biggest day: ' + m.biggest.name + ', ' + M(m.biggest.amount, s, true), 72, 780);
+
+    // right: day by day
+    var X0 = 720, Y0 = 250, rowH = 41;
+    x.strokeStyle = line; x.lineWidth = 2; x.beginPath(); x.moveTo(690, 236); x.lineTo(690, 790); x.stroke();
+    m.battles.slice(0, 13).forEach(function (b, k) {
+      var Y = Y0 + k * rowH;
+      if (b.status === 'live') { rr(X0 - 12, Y - 4, 830, rowH - 4, 8); x.fillStyle = door; x.fill(); }
+      x.fillStyle = b.status === 'done' ? gold : b.status === 'live' ? hot : muted; x.font = '800 26px ' + D; x.fillText(String(b.day), X0, Y + 26);
+      var txt, col = text;
+      if (b.status === 'done') txt = (b.winner || 'Tie') + ' beat ' + (b.loser || '');
+      else if (b.status === 'live') txt = b.a + ' vs ' + b.b + ', live';
+      else { txt = BR.isTBD(b.a) && BR.isTBD(b.b) ? (b.isFinal ? 'Final' : 'To be drawn') : b.a + ' vs ' + b.b; col = muted; }
+      x.fillStyle = col; x.font = (b.status === 'done' ? '600 ' : '500 ') + '25px ' + B; x.fillText(fit(txt, 560, x.font), X0 + 52, Y + 26);
+      if (b.status !== 'scheduled') { x.textAlign = 'right'; x.fillStyle = b.status === 'done' ? gold2 : text; x.font = '700 28px ' + D; x.fillText(M(b.total, s), 1530, Y + 26); x.textAlign = 'left'; }
+    });
+
+    // footer
+    x.fillStyle = door; x.fillRect(0, 812, 1600, 88); x.fillStyle = gold; x.fillRect(0, 812, 16, 88);
+    x.fillStyle = text; x.font = '600 26px ' + B;
+    var foot = m.champion ? 'Champion: ' + m.champion.name + '. Runner-up: ' + m.champion.runner + '.' : (m.alive.length ? 'Still in: ' + m.alive.join(', ') : '');
+    x.fillText(fit(foot, 1080, x.font), 70, 866);
+    x.textAlign = 'right'; x.fillStyle = gold; x.font = '800 34px ' + D; x.fillText('Enter with ' + s.keyword, 1530, 868); x.textAlign = 'left';
+  }
+  document.getElementById('dl').onclick = function () {
+    var a = document.createElement('a'); a.download = 'battle-royale-day-' + (model && model.today ? model.today.day : 0) + '.png'; a.href = c.toDataURL('image/png'); a.click();
+  };
+  BR.start(function (m) { model = m; (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
+    // canvas only uses a webfont after something has loaded it
+    return document.fonts ? Promise.all([document.fonts.load("900 40px 'Big Shoulders Display'"), document.fonts.load("800 40px 'Big Shoulders Display'"), document.fonts.load("600 20px 'Instrument Sans'"), document.fonts.load("500 20px 'Instrument Sans'")]).catch(function () {}) : null;
+  }).then(draw); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Rules card</title>
+<meta name="viewport" content="width=560">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  /* Browser source: 560 x 300. ?rotate=10 sets seconds per card. */
+  .card { width: 560px; height: 300px; box-sizing: border-box; padding: 24px 28px 22px; background: var(--panel);
+    border-radius: 16px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .tag { display: flex; justify-content: space-between; align-items: center; font: 700 14px/1 var(--body); color: var(--gold); }
+  .tag .dots { display: flex; gap: 5px; }
+  .tag .dots i { width: 18px; height: 4px; border-radius: 2px; background: var(--door); }
+  .tag .dots i.on { background: var(--gold); }
+  .q { margin: 18px 0 10px; font: 800 38px/1 var(--display); color: var(--text); }
+  .a { font: 500 19px/1.42 var(--body); color: var(--text); opacity: .92; max-width: 48ch; }
+  .a b { color: var(--gold-2); font-weight: 700; }
+  .a kbd { font: 800 22px/1 var(--display); background: var(--gold); color: var(--ink); padding: 3px 9px 2px; border-radius: 6px; }
+  .foot { margin-top: auto; font: 500 13px/1.3 var(--body); color: var(--muted); }
+  .slide { display: flex; flex-direction: column; flex: 1; }
+  .slide.in { animation: in .7s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+  .bow { position: absolute; right: -36px; top: -36px; width: 120px; height: 120px; border-radius: 50%; border: 10px solid var(--gold); opacity: .14; }
+</style>
+</head>
+<body>
+<div class="stage"><section class="card" id="card" aria-live="polite"></section></div>
+<script src="assets/core.js"></script>
+<script>
+(function () {
+  var $ = document.getElementById('card'), E = BR.esc, M = BR.money;
+  var secs = Math.max(4, parseFloat(new URLSearchParams(location.search).get('rotate')) || 10);
+  var model = null, idx = 0, timer = null;
+  function cards(m) {
+    var s = m.settings, list = [];
+    list.push({ q: 'How do I enter?', a: (s.how_to_enter ? E(s.how_to_enter) + ' ' : '') + 'Keyword: <kbd>' + E(s.keyword) + '</kbd>' });
+    list.push({ q: 'What is the budget?', a: 'Each drawn player gets <b>' + M(s.budget, s) + '</b> to build <b>' + s.battles_per_player + ' battles</b>. Split it any way you like, as long as the five add up to ' + M(s.budget, s) + '.' });
+    list.push({ q: 'Who moves on?', a: 'Whoever pulls the higher total that day advances. Scores reset every round.' + (s.auto_entry_list.length ? ' <b>' + s.auto_entry_list.map(E).join('</b> and <b>') + '</b> start in round 2.' : '') });
+    list.push({ q: 'Where does the money go?', a: 'Everything both players win goes into the prize pool. <b>' + s.house_cut_pct + '%</b> goes to the monthly leaderboard, the rest waits for the final.' });
+    list.push({ q: 'How is the final split?', a: 'The last two players split the pool <b>' + s.split_winner_pct + '/' + s.split_runner_pct + '</b>. Right now that is <b>' + M(m.first, s) + '</b> and <b>' + M(m.second, s) + '</b>.' });
+    if (s.rule_extra) list.push({ q: 'Anything else?', a: E(s.rule_extra) });
+    return list;
+  }
+  function show(animate) {
+    if (!model) return;
+    var list = cards(model); idx = idx % list.length; var c = list[idx];
+    $.innerHTML = '<div class="bow"></div><div class="tag"><span>' + E(model.settings.title) + ', the rules</span><span class="dots">' +
+      list.map(function (_, i) { return '<i class="' + (i === idx ? 'on' : '') + '"></i>'; }).join('') + '</span></div>' +
+      '<div class="slide' + (animate ? ' in' : '') + '"><div class="q">' + c.q + '</div><div class="a">' + c.a + '</div>' +
+      '<div class="foot">Day ' + (model.today ? model.today.day : 1) + ' of ' + model.totalDays + '. Pool after cut: ' + M(model.after, model.settings) + '</div></div>';
+  }
+  BR.start(function (m) {
+    model = m; show(false);
+    if (!timer) timer = setInterval(function () { idx++; show(true); }, secs * 1000);
+  });
+})();
+</script>
+</body>
+</html>

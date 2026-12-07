@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Needs review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  /* Streamer-only. Add as an OBS custom browser dock (Docks > Custom Browser Docks), not as a scene source. */
+  html, body { background: var(--ink); overflow: auto; }
+  main { max-width: 640px; padding: 18px 18px 40px; }
+  h1 { font: 900 30px/1 var(--display); margin: 0 0 4px; }
+  p.sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .ok { padding: 14px 16px; border-radius: 10px; background: var(--ink-2); color: var(--muted); font-size: 15px; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  li { padding: 12px 14px; border-radius: 10px; background: var(--ink-2); border-left: 4px solid var(--hot); }
+  li.okrow { border-left-color: var(--gold); }
+  li .h { display: flex; justify-content: space-between; gap: 10px; font: 800 20px/1.1 var(--display); }
+  li .h span { font: 500 12px/1.6 var(--body); color: var(--muted); }
+  li ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+  ol > li ul li { padding: 0; background: none; border: 0; border-radius: 0; }
+  h2 { font: 800 20px/1 var(--display); margin: 22px 0 8px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main id="m" aria-live="polite"></main>
+<script src="assets/core.js"></script>
+<script>
+(function () {
+  var $ = document.getElementById('m'), E = BR.esc, M = BR.money;
+  BR.start(function (m, info) {
+    var s = m.settings, r = m.review || [], ok = m.merged || [];
+    var html = '<h1>Needs review</h1><p class="sub">Form entries that did not pass the checks. Fix the row in the Responses tab or ask the player to resubmit.</p>';
+    if (info.empty) html += '<div class="ok">' + E(info.error) + '</div>';
+    else if (!BR.cfg.responses && !BR.cfg.api) html += '<div class="ok">No Form linked. Add ?responses=&lt;published Responses CSV URL&gt; to this page.</div>';
+    else if (!r.length) html += '<div class="ok">All clear. Every Form entry passed.</div>';
+    else html += '<ol>' + r.map(function (x) {
+      return '<li><div class="h">' + E(x.player || 'No name') + (x.day ? ', day ' + E(x.day) : '') + '<span>Responses row ' + E(x.row) + '</span></div><ul>' +
+        (x.problems || []).map(function (p) { return '<li>' + E(p) + '</li>'; }).join('') + '</ul></li>';
+    }).join('') + '</ol>';
+    if (ok.length) html += '<h2>Rolled into the board</h2><ol>' + ok.map(function (x) {
+      return '<li class="okrow"><div class="h">' + E(x.player) + ', day ' + E(x.day) + '<span>' + M(x.result, s, true) + ' won</span></div>' +
+        (x.notes && x.notes.length ? '<ul><li>' + x.notes.map(E).join('</li><li>') + '</li></ul>' : '') + '</li>';
+    }).join('') + '</ol>';
+    $.innerHTML = html;
+  });
+})();
+</script>
+</body>
+</html>

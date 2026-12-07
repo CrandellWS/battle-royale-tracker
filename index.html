@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Battle Royale Tracker, setup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  html, body { background: var(--ink); overflow: auto; }
+  main { max-width: 760px; padding: 32px 24px 60px; }
+  h1 { font: 900 54px/0.95 var(--display); margin: 0 0 10px; }
+  p { color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  label small { font-weight: 400; color: var(--muted); }
+  input, select { width: 100%; box-sizing: border-box; font: 15px var(--body); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--ink-2); color: var(--text); }
+  input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  ol { padding: 0; list-style: none; margin: 26px 0 0; display: grid; gap: 10px; }
+  li { background: var(--ink-2); border-radius: 10px; padding: 12px 14px; }
+  li b { font: 800 20px var(--display); }
+  li span { color: var(--muted); font-size: 13px; margin-left: 8px; }
+  li a { display: block; margin-top: 6px; color: var(--gold-2); word-break: break-all; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Battle Royale Tracker</h1>
+  <p>Paste the links from your Google Sheet, then copy each overlay link into an OBS Browser Source. Nothing is uploaded anywhere: the links carry your settings.</p>
+  <label for="battles">Battles tab CSV link <small>(File, Share, Publish to web, Battles, CSV)</small></label>
+  <input id="battles" value="sheet/battles.csv">
+  <label for="settings">Settings tab CSV link <small>(optional)</small></label>
+  <input id="settings" value="sheet/settings.csv">
+  <label for="responses">Form Responses tab CSV link <small>(optional)</small></label>
+  <input id="responses" value="sheet/responses.csv">
+  <label for="api">Or one Apps Script web app link <small>(replaces the three above)</small></label>
+  <input id="api" placeholder="https://script.google.com/macros/s/.../exec">
+  <div class="row">
+    <div><label for="refresh">Refresh every (seconds)</label><input id="refresh" type="number" min="5" value="20"></div>
+    <div><label for="theme">Theme</label><select id="theme"><option value="december">December</option><option value="knockout">Knockout</option><option value="frost">Frost</option></select></div>
+  </div>
+  <ol id="out"></ol>
+</main>
+<script>
+(function () {
+  var pages = [
+    ['board.html', 'Battle board', '1280 x 400'],
+    ['ticker.html', 'Pool ticker', '1280 x 96'],
+    ['rules.html', 'Rules card', '560 x 300'],
+    ['winner.html', 'Winner pop-up', '1920 x 1080'],
+    ['share.html', 'Share graphic for X', 'open in a browser'],
+    ['review.html', 'Needs review (streamer dock)', 'OBS custom dock']
+  ];
+  function abs(u) { try { return new URL(u, location.href).href; } catch (e) { return u; } }
+  function build() {
+    var q = new URLSearchParams(), api = document.getElementById('api').value.trim();
+    if (api) q.set('api', api);
+    else ['battles', 'settings', 'responses'].forEach(function (k) { var val = document.getElementById(k).value.trim(); if (val) q.set(k, abs(val)); });
+    q.set('refresh', document.getElementById('refresh').value || 20);
+    q.set('theme', document.getElementById('theme').value);
+    var base = location.href.replace(/[^/]*(\?.*)?$/, '');
+    document.getElementById('out').innerHTML = pages.map(function (p) {
+      var u = base + p[0] + '?' + q.toString();
+      return '<li><b>' + p[1] + '</b><span>' + p[2] + '</span><a href="' + u.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">' + u.replace(/</g, '&lt;') + '</a></li>';
+    }).join('');
+  }
+  document.querySelectorAll('input, select').forEach(function (el) { el.addEventListener('input', build); });
+  build();
+})();
+</script>
+</body>
+</html>

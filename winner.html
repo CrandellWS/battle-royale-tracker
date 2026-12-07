@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Winner pop-up</title>
+<meta name="viewport" content="width=1920">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  /* Browser source: 1920 x 1080, full screen. Shows only when a day is marked done.
+     ?hold=9 sets seconds on screen. ?preview=1 shows the latest winner on load (for setup). */
+  body { width: 1920px; height: 1080px; }
+  #fx { position: fixed; inset: 0; pointer-events: none; }
+  .pop { position: fixed; left: 50%; top: 50%; width: 820px; transform: translate(-50%, -50%); text-align: center; visibility: hidden; }
+  .pop.show { visibility: visible; animation: drop .9s cubic-bezier(.2,1.3,.3,1) both; }
+  .pop.hide { visibility: visible; animation: lift .6s ease-in both; }
+  @keyframes drop { 0% { transform: translate(-50%, -80%) scale(.85); opacity: 0 } 100% { transform: translate(-50%, -50%); opacity: 1 } }
+  @keyframes lift { to { transform: translate(-50%, -60%) scale(.96); opacity: 0 } }
+  /* A gift tag: punched hole and string, because the day was a present. */
+  .tagcard { position: relative; background: var(--panel); border-radius: 22px; padding: 64px 60px 46px; box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 0 0 2px var(--gold); }
+  .tagcard::before { content: ""; position: absolute; left: 50%; top: 18px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: var(--ink); box-shadow: inset 0 0 0 3px var(--gold); }
+  .string { position: absolute; left: 50%; top: -220px; width: 3px; height: 250px; margin-left: -1.5px; background: var(--gold); }
+  .kicker { font: 700 22px/1 var(--body); color: var(--gold); }
+  .name { font: 900 120px/0.92 var(--display); margin: 18px 0 8px; color: var(--text); overflow-wrap: anywhere; }
+  .line { font: 500 26px/1.35 var(--body); color: var(--muted); }
+  .line b { font: 800 36px/1 var(--display); color: var(--gold-2); }
+  .champ .name { font-size: 140px; color: var(--gold); }
+  .vs { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; justify-content: center; gap: 40px; font: 600 20px/1.2 var(--body); color: var(--muted); }
+  .vs b { font: 800 30px/1 var(--display); color: var(--text); margin-left: 8px; }
+</style>
+</head>
+<body>
+<canvas id="fx" width="1920" height="1080"></canvas>
+<div class="pop" id="pop" role="status" aria-live="assertive"></div>
+<script src="assets/core.js"></script>
+<script>
+(function () {
+  var pop = document.getElementById('pop'), E = BR.esc, M = BR.money;
+  var hold = Math.max(3, parseFloat(new URLSearchParams(location.search).get('hold')) || 9);
+  var seen = null, queue = [], busy = false;
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function flecks() {
+    if (reduced) return;
+    var c = document.getElementById('fx'), x = c.getContext('2d'), cs = getComputedStyle(document.documentElement);
+    var cols = [cs.getPropertyValue('--gold').trim(), cs.getPropertyValue('--gold-2').trim(), '#ffffff'];
+    var ps = []; for (var i = 0; i < 160; i++) ps.push({ x: 960 + (Math.random() - .5) * 300, y: 520, vx: (Math.random() - .5) * 22, vy: -Math.random() * 20 - 4, r: Math.random() * 4 + 2, c: cols[i % 3], a: Math.random() * 6 });
+    var t0 = performance.now();
+    (function f(t) {
+      var k = (t - t0) / 3200; x.clearRect(0, 0, 1920, 1080); if (k >= 1) return;
+      ps.forEach(function (p) { p.vy += .45; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.a += .1; x.globalAlpha = 1 - k; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); });
+      requestAnimationFrame(f);
+    })(t0);
+  }
+  function next() {
+    if (busy || !queue.length) return;
+    busy = true; var it = queue.shift(), b = it.b, s = it.s;
+    var champ = b.isFinal;
+    var winAmt = b.winner === b.a ? b.ar : b.br, loseAmt = b.winner === b.a ? b.br : b.ar;
+    pop.innerHTML = '<div class="string"></div><div class="tagcard' + (champ ? ' champ' : '') + '">' +
+      '<div class="kicker">' + (champ ? E(s.title) + ' champion' : 'Day ' + b.day + ' winner') + '</div>' +
+      '<div class="name">' + E(b.winner) + '</div>' +
+      '<div class="line">' + (champ ? 'Takes ' + s.split_winner_pct + '% of the pool: <b>' + M(it.m.first, s) + '</b>' : 'Advances with <b>' + M(winAmt, s, true) + '</b>') + '</div>' +
+      '<div class="vs"><span>' + (champ ? 'Runner-up ' + E(b.loser) + '<b>' + M(it.m.second, s) + '</b>' : 'Beat ' + E(b.loser) + '<b>' + M(loseAmt, s, true) + '</b>') + '</span>' +
+      '<span>Added to pool<b>' + M(b.total, s, true) + '</b></span></div></div>';
+    pop.className = 'pop show'; flecks();
+    setTimeout(function () { pop.className = 'pop hide'; setTimeout(function () { pop.className = 'pop'; busy = false; next(); }, 650); }, hold * 1000);
+  }
+  BR.start(function (m, info) {
+    if (info.empty) return;
+    var done = m.battles.filter(function (b) { return b.status === 'done' && b.winner; });
+    if (seen === null) {
+      seen = done.map(function (b) { return b.day; });
+      if (BR.cfg.preview && done.length) queue.push({ b: done[done.length - 1], s: m.settings, m: m });
+    } else {
+      done.forEach(function (b) { if (seen.indexOf(b.day) < 0) { seen.push(b.day); queue.push({ b: b, s: m.settings, m: m }); } });
+    }
+    next();
+  });
+})();
+</script>
+</body>
+</html>

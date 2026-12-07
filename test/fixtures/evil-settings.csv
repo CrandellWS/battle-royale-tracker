@@ -1,0 +1,7 @@
+key,value
+title,"<img src=x onerror=""window.__pwned=1"">Title"
+currency,"<img src=x onerror=""window.__pwned=1"">"
+keyword,"<script>window.__pwned=1</script>"
+how_to_enter,"<svg onload=""window.__pwned=1"">"
+rule_extra,"<iframe src=javascript:window.top.__pwned=1>"
+auto_entry,"<b onmouseover=x>Seed</b>"

@@ -35,7 +35,12 @@
   var sel = document.getElementById('theme'); sel.value = BR.cfg.theme;
   sel.onchange = function () { document.documentElement.dataset.theme = sel.value; draw(); };
   function v(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
-  function fit(t, max, font) { x.font = font; if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '...').width > max) t = t.slice(0, -1); return t + '...'; }
+  // Shrinks the font until the text fits (down to 60%), then trims as a last resort. Sets x.font.
+  function fit(t, max, font) {
+    var m = font.match(/(\d+)px/), size = +m[1], min = Math.round(size * .6), f = font;
+    for (; size >= min; size--) { f = font.replace(/\d+px/, size + 'px'); x.font = f; if (x.measureText(t).width <= max) return t; }
+    while (t.length > 1 && x.measureText(t + '...').width > max) t = t.slice(0, -1); return t + '...';
+  }
   function rr(X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
   var D = "'Big Shoulders Display', Impact, sans-serif", B = "'Instrument Sans', system-ui, sans-serif";
 
@@ -50,7 +55,7 @@
     x.fillStyle = gold; x.fillRect(0, 0, 16, 900);
 
     // header
-    x.textBaseline = 'alphabetic'; x.fillStyle = text; x.font = '900 92px ' + D; x.fillText(fit(s.title, 1060, '900 92px ' + D), 70, 130);
+    x.textBaseline = 'alphabetic'; x.fillStyle = text; x.fillText(fit(s.title, 1200, '900 92px ' + D), 70, 130);
     if (s.subtitle) { x.fillStyle = muted; x.font = '500 28px ' + B; x.fillText(s.subtitle, 72, 178); }
     x.textAlign = 'right'; x.fillStyle = gold; x.font = '800 34px ' + D; x.fillText('Day', 1440, 128 - 0);
     x.font = '900 96px ' + D; x.fillText(String(m.today ? m.today.day : m.daysDone), 1530, 130);
@@ -79,15 +84,15 @@
       if (b.status === 'done') txt = (b.winner || 'Tie') + ' beat ' + (b.loser || '');
       else if (b.status === 'live') txt = b.a + ' vs ' + b.b + ', live';
       else { txt = BR.isTBD(b.a) && BR.isTBD(b.b) ? (b.isFinal ? 'Final' : 'To be drawn') : b.a + ' vs ' + b.b; col = muted; }
-      x.fillStyle = col; x.font = (b.status === 'done' ? '600 ' : '500 ') + '25px ' + B; x.fillText(fit(txt, 560, x.font), X0 + 52, Y + 26);
+      x.fillStyle = col; var line = fit(txt, 640, (b.status === 'done' ? '600 ' : '500 ') + '25px ' + B); x.fillText(line, X0 + 52, Y + 26);
       if (b.status !== 'scheduled') { x.textAlign = 'right'; x.fillStyle = b.status === 'done' ? gold2 : text; x.font = '700 28px ' + D; x.fillText(M(b.total, s), 1530, Y + 26); x.textAlign = 'left'; }
     });
 
     // footer
     x.fillStyle = door; x.fillRect(0, 812, 1600, 88); x.fillStyle = gold; x.fillRect(0, 812, 16, 88);
-    x.fillStyle = text; x.font = '600 26px ' + B;
+    x.fillStyle = text;
     var foot = m.champion ? 'Champion: ' + m.champion.name + '. Runner-up: ' + m.champion.runner + '.' : (m.alive.length ? 'Still in: ' + m.alive.join(', ') : '');
-    x.fillText(fit(foot, 1080, x.font), 70, 866);
+    x.fillText(fit(foot, 1100, '600 26px ' + B), 70, 866);
     x.textAlign = 'right'; x.fillStyle = gold; x.font = '800 34px ' + D; x.fillText('Enter with ' + s.keyword, 1530, 868); x.textAlign = 'left';
   }
   document.getElementById('dl').onclick = function () {

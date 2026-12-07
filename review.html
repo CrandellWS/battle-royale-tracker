@@ -28,7 +28,7 @@
 <script src="assets/core.js"></script>
 <script>
 (function () {
-  var $ = document.getElementById('m'), E = BR.esc, M = BR.money;
+  var $ = document.getElementById('m'), E = BR.esc, M = function () { return BR.esc(BR.money.apply(null, arguments)); };
   BR.start(function (m, info) {
     var s = m.settings, r = m.review || [], ok = m.merged || [];
     var html = '<h1>Needs review</h1><p class="sub">Form entries that did not pass the checks. Fix the row in the Responses tab or ask the player to resubmit.</p>';

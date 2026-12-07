@@ -35,7 +35,7 @@
 <script src="assets/core.js"></script>
 <script>
 (function () {
-  var pop = document.getElementById('pop'), E = BR.esc, M = BR.money;
+  var pop = document.getElementById('pop'), E = BR.esc, M = function () { return BR.esc(BR.money.apply(null, arguments)); };
   var hold = Math.max(3, parseFloat(new URLSearchParams(location.search).get('hold')) || 9);
   var seen = null, queue = [], busy = false;
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -63,6 +63,7 @@
       '<div class="line">' + (champ ? 'Takes ' + s.split_winner_pct + '% of the pool: <b>' + M(it.m.first, s) + '</b>' : 'Advances with <b>' + M(winAmt, s, true) + '</b>') + '</div>' +
       '<div class="vs"><span>' + (champ ? 'Runner-up ' + E(b.loser) + '<b>' + M(it.m.second, s) + '</b>' : 'Beat ' + E(b.loser) + '<b>' + M(loseAmt, s, true) + '</b>') + '</span>' +
       '<span>Added to pool<b>' + M(b.total, s, true) + '</b></span></div></div>';
+    BR.fit(pop.querySelector('.name'), champ ? 140 : 120, 48, 1);
     pop.className = 'pop show'; flecks();
     setTimeout(function () { pop.className = 'pop hide'; setTimeout(function () { pop.className = 'pop'; busy = false; next(); }, 650); }, hold * 1000);
   }

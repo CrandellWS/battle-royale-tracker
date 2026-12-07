@@ -15,9 +15,9 @@ Two columns, `key` and `value`. Every row is optional; missing keys use the defa
 | battles_per_player | 5 | Max battles a player builds |
 | house_cut_pct | 20 | Taken from the pool for the monthly leaderboard |
 | split_winner_pct | 70 | Champion's share of the pool after the cut |
-| split_runner_pct | 30 | Runner-up's share (defaults to 100 minus the winner's) |
+| split_runner_pct | 30 | Runner-up's share (defaults to 100 minus the winner's). The two should add to 100 |
 | keyword | !br | Chat keyword shown on the rules card |
-| currency | $ | Symbol used in all amounts |
+| currency | $ | Symbol used in all amounts, up to 4 characters |
 | total_days | 13 | Days in the event |
 | auto_entry | | Comma list of players who start in round 2 |
 | how_to_enter | | One sentence for the rules card |
@@ -35,12 +35,12 @@ One row per day.
 |---|---|---|
 | day | 7 | 1 to total_days |
 | date | 2026-12-07 | Optional |
-| round | 2 | `1`, `2`, `semi`, `final`. Days with the same round sit together on the board. `final` triggers the champion pop-up |
+| round | 2 | `1`, `2`, `semi`, `final`. The round name shows on the first day of each round. Only exactly `final` (or `grand final`) triggers the champion pop-up |
 | player_a | FrostByte | `TBD` until drawn |
 | player_b | TinselTank | `TBD` until drawn |
-| a_result | 264.30 | Total player A won across their battles. `$` and commas are fine |
+| a_result | 264.30 | Total player A won across their battles. `$` and thousands commas are fine; use a dot for cents (`1,5` reads as 15). Negative numbers count as 0 |
 | b_result | 219.70 | Same for player B |
-| winner | | Leave blank: filled from the higher result once the day is `done`. Type it only for a tie |
+| winner | | Leave blank: filled from the higher result once the day is `done`. Type it only for a tie. Matched to player A or B ignoring case and spaces |
 | status | done | `scheduled`, `next`, `live`, `done`. Blank with both results counts as `done` |
 | note | Auto entry for FrostByte | Shown under tonight's matchup |
 
@@ -65,13 +65,15 @@ A Form writes one row per submission. Suggested questions, in this order:
 
 Checks on every row (same rules in the overlay and in `Code.gs`):
 
-- the day exists and the name is one of that day's two players (any name is accepted while a slot is `TBD`, and fills it)
+- the day exists, both its players are already typed on the Battles tab, and the name is one of them
+  (a Form entry never fills a `TBD` slot, so a stranger cannot put themselves in the bracket)
 - 1 to `battles_per_player` battles, each a positive number
 - battle costs add up to exactly `budget`. In percent mode the site rounds prices, so a
   total within `percent_tolerance_pct` of the budget passes with a note on the day
 - total won, when given, is a number of 0 or more
 
-A player can resubmit; the newest good entry wins. Good entries fill an empty `a_result` or
+Anyone with the Form link can submit under any name, so treat Form results as a draft: watch
+`review.html` and correct the Battles tab if something looks wrong. A player can resubmit; the newest good entry wins. Good entries fill an empty `a_result` or
 `b_result` (a value you typed on the Battles tab always wins). Failed entries are listed on
 `review.html` and, with Apps Script, on a `Needs review` tab.
 

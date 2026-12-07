@@ -3,67 +3,126 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
-<title>Battle Royale Tracker, setup</title>
+<title>Battle Royale Tracker, get your overlay links</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="assets/theme.css">
 <style>
   html, body { background: var(--ink); overflow: auto; }
-  main { max-width: 760px; padding: 32px 24px 60px; }
-  h1 { font: 900 54px/0.95 var(--display); margin: 0 0 10px; }
-  p { color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
+  main { max-width: 780px; padding: 36px 24px 64px; }
+  h1 { font: 900 56px/0.95 var(--display); margin: 0 0 12px; }
+  p { color: var(--muted); line-height: 1.5; margin: 0 0 18px; max-width: 64ch; }
+  p b { color: var(--text); }
   label { display: block; font-weight: 600; margin: 16px 0 6px; }
   label small { font-weight: 400; color: var(--muted); }
-  input, select { width: 100%; box-sizing: border-box; font: 15px var(--body); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--ink-2); color: var(--text); }
-  input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  input, select { width: 100%; box-sizing: border-box; font: 15px var(--body); padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--ink-2); color: var(--text); }
+  input#sheet { font-size: 17px; padding: 14px; border: 2px solid var(--gold); }
+  input:focus-visible, select:focus-visible, a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .msg { margin-top: 10px; font-size: 14px; min-height: 1.4em; }
+  .msg.bad { color: #ff9b9b; } .msg.good { color: #8fe0ae; }
+  details { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); font-weight: 600; }
   ol { padding: 0; list-style: none; margin: 26px 0 0; display: grid; gap: 10px; }
-  li { background: var(--ink-2); border-radius: 10px; padding: 12px 14px; }
-  li b { font: 800 20px var(--display); }
-  li span { color: var(--muted); font-size: 13px; margin-left: 8px; }
-  li a { display: block; margin-top: 6px; color: var(--gold-2); word-break: break-all; font-size: 13px; }
+  li { background: var(--ink-2); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  li b { font: 800 21px var(--display); }
+  li span { color: var(--muted); font-size: 13px; margin-left: 8px; font-family: var(--body); font-weight: 500; }
+  li a { grid-column: 1; color: var(--gold-2); word-break: break-all; font-size: 12.5px; }
+  li button { grid-column: 2; grid-row: 1 / 3; font: 700 14px var(--body); padding: 9px 14px; border-radius: 8px; border: 0; background: var(--gold); color: var(--ink); cursor: pointer; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Battle Royale Tracker</h1>
-  <p>Paste the links from your Google Sheet, then copy each overlay link into an OBS Browser Source. Nothing is uploaded anywhere: the links carry your settings.</p>
-  <label for="battles">Battles tab CSV link <small>(File, Share, Publish to web, Battles, CSV)</small></label>
-  <input id="battles" value="sheet/battles.csv">
-  <label for="settings">Settings tab CSV link <small>(optional)</small></label>
-  <input id="settings" value="sheet/settings.csv">
-  <label for="responses">Form Responses tab CSV link <small>(optional)</small></label>
-  <input id="responses" value="sheet/responses.csv">
-  <label for="api">Or one Apps Script web app link <small>(replaces the three above)</small></label>
-  <input id="api" placeholder="https://script.google.com/macros/s/.../exec">
+  <h1>Get your overlay links</h1>
+  <p>Paste the link to your Google Sheet. In the Sheet, click <b>Share</b> and set General access to <b>Anyone with the link, Viewer</b> first, so OBS can read it. Nothing is sent anywhere: your links are built right here.</p>
+
+  <label for="sheet">Your Google Sheet link</label>
+  <input id="sheet" placeholder="https://docs.google.com/spreadsheets/d/.../edit" autocomplete="off" spellcheck="false">
+  <div class="msg" id="msg" role="status"></div>
+
   <div class="row">
-    <div><label for="refresh">Refresh every (seconds)</label><input id="refresh" type="number" min="5" value="20"></div>
-    <div><label for="theme">Theme</label><select id="theme"><option value="december">December</option><option value="knockout">Knockout</option><option value="frost">Frost</option></select></div>
+    <div><label for="theme">Look</label><select id="theme"><option value="december">December (pine and gold)</option><option value="knockout">Knockout (navy and orange)</option><option value="frost">Frost (light)</option></select></div>
+    <div><label for="refresh">Check the sheet every</label><select id="refresh"><option value="10">10 seconds</option><option value="20" selected>20 seconds</option><option value="60">1 minute</option></select></div>
   </div>
+
+  <details>
+    <summary>Tab names, or other ways to connect</summary>
+    <div class="row">
+      <div><label for="tab_battles">Battles tab name</label><input id="tab_battles" value="Battles"></div>
+      <div><label for="tab_settings">Settings tab name</label><input id="tab_settings" value="Settings"></div>
+    </div>
+    <label for="tab_responses">Form responses tab name <small>(leave as is if you do not use a Form)</small></label>
+    <input id="tab_responses" value="Responses">
+    <label for="api">Apps Script web app link <small>(replaces the Sheet link)</small></label>
+    <input id="api" placeholder="https://script.google.com/macros/s/.../exec">
+    <label for="battles">Published Battles CSV link <small>(File, Share, Publish to web)</small></label>
+    <input id="battles" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&amp;output=csv">
+    <label for="settings">Published Settings CSV link</label>
+    <input id="settings">
+    <label for="responses">Published Responses CSV link</label>
+    <input id="responses">
+  </details>
+
   <ol id="out"></ol>
 </main>
 <script>
 (function () {
   var pages = [
-    ['board.html', 'Battle board', '1280 x 400'],
-    ['ticker.html', 'Pool ticker', '1280 x 96'],
-    ['rules.html', 'Rules card', '560 x 300'],
-    ['winner.html', 'Winner pop-up', '1920 x 1080'],
-    ['share.html', 'Share graphic for X', 'open in a browser'],
-    ['review.html', 'Needs review (streamer dock)', 'OBS custom dock']
+    ['board.html', 'Battle board', 'Browser source, 1280 x 440'],
+    ['ticker.html', 'Pool ticker', 'Browser source, 1280 x 96'],
+    ['rules.html', 'Rules card', 'Browser source, 560 x 300'],
+    ['winner.html', 'Winner pop-up', 'Browser source, 1920 x 1080'],
+    ['share.html', 'Picture for X', 'Open in your browser'],
+    ['review.html', 'Needs review', 'OBS Docks, Custom Browser Docks']
   ];
+  var $ = function (id) { return document.getElementById(id); };
+  var Q = new URLSearchParams(location.search);
+  if (Q.get('demo') === '1') { $('battles').value = 'sheet/battles.csv'; $('settings').value = 'sheet/settings.csv'; $('responses').value = 'sheet/responses.csv'; }
+  if (Q.get('sheet')) $('sheet').value = Q.get('sheet');
   function abs(u) { try { return new URL(u, location.href).href; } catch (e) { return u; } }
+  function idOf(v) { var m = v.match(/\/d\/([a-zA-Z0-9_-]{20,})/); return m ? m[1] : (/^[a-zA-Z0-9_-]{25,}$/.test(v) ? v : ''); }
   function build() {
-    var q = new URLSearchParams(), api = document.getElementById('api').value.trim();
-    if (api) q.set('api', api);
-    else ['battles', 'settings', 'responses'].forEach(function (k) { var val = document.getElementById(k).value.trim(); if (val) q.set(k, abs(val)); });
-    q.set('refresh', document.getElementById('refresh').value || 20);
-    q.set('theme', document.getElementById('theme').value);
-    var base = location.href.replace(/[^/]*(\?.*)?$/, '');
-    document.getElementById('out').innerHTML = pages.map(function (p) {
+    var q = new URLSearchParams(), sheet = $('sheet').value.trim(), api = $('api').value.trim(), msg = $('msg'), ok = false;
+    msg.className = 'msg'; msg.textContent = '';
+    if (api) { q.set('api', api); ok = true; }
+    else if (sheet) {
+      if (/\/d\/e\//.test(sheet)) { msg.className = 'msg bad'; msg.textContent = 'That is a Publish to web link. Paste the normal link from the address bar or the Share button instead, or put published links under "other ways to connect".'; }
+      else if (!idOf(sheet)) { msg.className = 'msg bad'; msg.textContent = 'That does not look like a Google Sheet link. It should start with https://docs.google.com/spreadsheets/d/'; }
+      else {
+        q.set('sheet', idOf(sheet)); ok = true;
+        [['tab_battles', 'Battles'], ['tab_settings', 'Settings'], ['tab_responses', 'Responses']].forEach(function (t) { var v = $(t[0]).value.trim(); if (v && v !== t[1]) q.set(t[0], v); });
+        msg.className = 'msg good'; msg.textContent = 'Sheet found. Copy each link below into OBS.';
+      }
+    }
+    if (!ok && !api) ['battles', 'settings', 'responses'].forEach(function (k) { var v = $(k).value.trim(); if (v) { q.set(k, abs(v)); if (k === 'battles') ok = true; } });
+    // Same allowlist the overlays use: Google Sheets, Apps Script, or files next to this page.
+    var refused = ['api', 'battles', 'settings', 'responses'].map(function (k) { return q.get(k); }).filter(function (u) { return u && !allowed(u); });
+    if (refused.length) { ok = false; msg.className = 'msg bad'; msg.textContent = 'The overlays will refuse this link: ' + refused[0].slice(0, 80) + '. Use a Google Sheets or Apps Script link.'; }
+    var out = $('out'); out.textContent = '';
+    if (!ok) return;
+    q.set('refresh', $('refresh').value); q.set('theme', $('theme').value);
+    var base = location.href.replace(/[^/]*(\?.*)?(#.*)?$/, '');
+    pages.forEach(function (p) {
       var u = base + p[0] + '?' + q.toString();
-      return '<li><b>' + p[1] + '</b><span>' + p[2] + '</span><a href="' + u.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">' + u.replace(/</g, '&lt;') + '</a></li>';
-    }).join('');
+      var li = document.createElement('li'), b = document.createElement('b'), sp = document.createElement('span'),
+        btn = document.createElement('button'), a = document.createElement('a');
+      b.textContent = p[1]; sp.textContent = p[2]; b.appendChild(sp);
+      btn.type = 'button'; btn.textContent = 'Copy link';
+      a.href = u; a.textContent = u; a.target = '_blank'; a.rel = 'noopener';
+      li.appendChild(b); li.appendChild(btn); li.appendChild(a); out.appendChild(li);
+    });
   }
+  function allowed(u) {
+    var url; try { url = new URL(u, location.href); } catch (e) { return false; }
+    if (url.origin === location.origin && url.protocol !== 'file:') return true;
+    return url.protocol === 'https:' && ((url.hostname === 'docs.google.com' && url.pathname.indexOf('/spreadsheets/') === 0) ||
+      (url.hostname === 'script.google.com' && url.pathname.indexOf('/macros/') === 0) || url.hostname === 'script.googleusercontent.com');
+  }
+  $('out').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var href = b.parentNode.querySelector('a').href;
+    (navigator.clipboard ? navigator.clipboard.writeText(href) : Promise.reject()).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy link'; }, 1500); })
+      .catch(function () { prompt('Copy this link', href); });
+  });
   document.querySelectorAll('input, select').forEach(function (el) { el.addEventListener('input', build); });
   build();
 })();

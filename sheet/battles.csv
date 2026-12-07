@@ -1,14 +1,14 @@
 day,date,round,player_a,player_b,a_result,b_result,winner,status,note
 1,2026-12-01,1,TinselTank,MistletoeMax,312.40,188.15,,done,
-2,2026-12-02,1,JollyRoger7,SleighQueen,141.90,266.30,,done,
+2,2026-12-02,1,JollyRoger7,TheGrinchWhoStoleTheSpins,141.90,266.30,,done,
 3,2026-12-03,1,GingerSnapz,CocoaKid,402.75,97.60,,done,
 4,2026-12-04,1,YuleTideRx,ElfOnTheShelf,233.10,233.85,,done,Closest finish so far
 5,2026-12-05,1,BlitzenBets,NutcrackerNed,175.00,129.40,,done,
-6,2026-12-06,1,SnowAngel22,KrampusKarl,88.20,301.55,,done,
+6,2026-12-06,1,SnowAngel22,KrampusKarlOpensEveryCase,88.20,301.55,,done,
 7,2026-12-07,2,FrostByte,TinselTank,264.30,219.70,,done,Auto entry for FrostByte
-8,2026-12-08,2,SleighQueen,GingerSnapz,198.45,355.10,,done,
+8,2026-12-08,2,TheGrinchWhoStoleTheSpins,GingerSnapz,198.45,355.10,,done,
 9,2026-12-09,2,NorthPolePaul,ElfOnTheShelf,142.60,190.25,,done,Auto entry for NorthPolePaul
-10,2026-12-10,2,BlitzenBets,KrampusKarl,121.35,64.80,,live,Battle 3 of 5
+10,2026-12-10,2,BlitzenBets,KrampusKarlOpensEveryCase,121.35,64.80,,live,Battle 3 of 5
 11,2026-12-11,3,FrostByte,GingerSnapz,,,,scheduled,Semi-final
 12,2026-12-12,3,ElfOnTheShelf,TBD,,,,scheduled,Semi-final
 13,2026-12-13,final,TBD,TBD,,,,scheduled,Final: 70/30 split

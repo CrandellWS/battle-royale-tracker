@@ -16,8 +16,24 @@
     refresh: Math.min(600, Math.max(5, num(P.get('refresh'), 20))),
     theme: P.get('theme') || 'december',
     preview: P.get('preview') === '1',
-    scale: num(P.get('scale'), 1)
+    scale: Math.min(3, Math.max(0.25, num(P.get('scale'), 1))),
+    dot: P.get('dot') !== '0'
   };
+  // ?sheet=<normal Google Sheets share link or ID>: read tabs by name through the gviz CSV
+  // export. Needs Share > General access > Anyone with the link (Viewer). Fresher than Publish to web.
+  cfg.sheetId = sheetId(P.get('sheet') || '');
+  if (cfg.sheetId) {
+    cfg.battles = cfg.battles || gviz(cfg.sheetId, P.get('tab_battles') || 'Battles');
+    cfg.settings = cfg.settings || gviz(cfg.sheetId, P.get('tab_settings') || 'Settings');
+    if (P.get('responses') !== '0') cfg.responses = cfg.responses || gviz(cfg.sheetId, P.get('tab_responses') || 'Responses');
+  }
+  if (P.get('responses') === '0') cfg.responses = '';
+  function sheetId(v) {
+    v = String(v).trim(); if (!v || /\/d\/e\//.test(v)) return '';
+    var m = v.match(/\/d\/([a-zA-Z0-9_-]{20,})/); if (m) return m[1];
+    return /^[a-zA-Z0-9_-]{20,}$/.test(v) ? v : '';
+  }
+  function gviz(id, tab) { return 'https://docs.google.com/spreadsheets/d/' + id + '/gviz/tq?tqx=out:csv&headers=1&sheet=' + encodeURIComponent(tab); }
   document.documentElement.dataset.theme = cfg.theme;
   if (cfg.scale !== 1) document.documentElement.style.setProperty('--scale', cfg.scale);
 
@@ -74,34 +90,57 @@
     return s;
   }
 
-  /* ---------- fetch ---------- */
+  /* ---------- fetch ----------
+   * Only three kinds of source are ever read: a Google Sheet, an Apps Script web app, or a file
+   * next to this page. Anything else is refused, so a doctored overlay link cannot point OBS
+   * at someone else's server. */
+  function allowedUrl(u) {
+    var url; try { url = new URL(u, location.href); } catch (e) { return null; }
+    var same = url.origin === location.origin && url.protocol !== 'file:' ? true : (location.protocol === 'file:' && url.protocol === 'file:');
+    var google = url.protocol === 'https:' && (
+      (url.hostname === 'docs.google.com' && url.pathname.indexOf('/spreadsheets/') === 0) ||
+      (url.hostname === 'script.google.com' && url.pathname.indexOf('/macros/') === 0) ||
+      url.hostname === 'script.googleusercontent.com');
+    return same || google ? url.href : null;
+  }
+  function blocked(u) { return new Error('Link refused: ' + String(u).slice(0, 60) + '. Only Google Sheets, Apps Script, or files next to this page can be read.'); }
   function bust(url) { return url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cb=' + Date.now(); }
   function get(url, as) {
+    var href = allowedUrl(url); if (!href) return Promise.reject(blocked(url));
     var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 12000);
-    return fetch(bust(url), { cache: 'no-store', signal: ctl.signal, redirect: 'follow' }).then(function (r) {
-      clearTimeout(t);
+    // The timer covers the whole read, body included, so a half-sent reply cannot hang a poll.
+    return fetch(bust(href), { cache: 'no-store', signal: ctl.signal, redirect: 'follow', credentials: 'omit' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status + ' from sheet');
       return as === 'json' ? r.json() : r.text();
-    });
+    }).then(function (body) { clearTimeout(t); return body; }, function (e) { clearTimeout(t); throw e.name === 'AbortError' ? new Error('Sheet took over 12s to answer') : e; });
   }
 
   function loadRaw() {
     if (cfg.api) {
+      if (!allowedUrl(cfg.api)) return Promise.reject(blocked(cfg.api));
       return get(cfg.api, 'json').then(function (j) {
         if (!j || !Array.isArray(j.battles)) throw new Error('Apps Script reply has no battles list');
         return { settings: j.settings || {}, review: j.review || null, responses: [], battles: j.battles.map(function (b) { var o = {}; Object.keys(b).forEach(function (k) { o[key(k)] = b[k] == null ? '' : String(b[k]); }); return o; }) };
       });
     }
-    if (!cfg.battles) return Promise.reject(new Error('No sheet linked. Add ?battles=<published CSV URL> to this overlay URL.'));
+    if (!cfg.battles) return Promise.reject(new Error('No sheet linked. Build this link on the index page from your Google Sheet link.'));
+    var bad = [cfg.battles, cfg.settings, cfg.responses].filter(function (u) { return u && !allowedUrl(u); })[0];
+    if (bad) return Promise.reject(blocked(bad));
     return Promise.all([
       get(cfg.battles, 'text'),
       cfg.settings ? get(cfg.settings, 'text') : Promise.resolve(''),
       // The Form tab is optional and must never take the overlay down with it.
       cfg.responses ? get(cfg.responses, 'text').catch(function () { return ''; }) : Promise.resolve('')
     ]).then(function (t) {
-      var battles = toObjects(parseCSV(t[0]));
-      if (!battles.length || !('player_a' in battles[0])) throw new Error('Battles CSV needs a header row with player_a and player_b');
-      return { settings: t[1] ? settingsFromRows(parseCSV(t[1])) : {}, battles: battles, responses: t[2] ? toObjects(parseCSV(t[2])) : [] };
+      var rows = parseCSV(t[0]);
+      if (!rows.length || rows[0].map(key).indexOf('player_a') < 0) throw new Error('The Battles tab needs a header row with player_a and player_b');
+      var battles = toObjects(rows); // a header-only tab is fine: the event has not been filled in yet
+      // gviz hands back the first tab when a tab name is missing, so check each tab is what we asked for.
+      var setRows = t[1] ? parseCSV(t[1]) : [];
+      if (setRows.length && key(setRows[0][0]) === 'day') setRows = [];
+      var resp = t[2] ? toObjects(parseCSV(t[2])) : [];
+      if (resp.length && !Object.keys(resp[0]).some(function (k) { return /^battle_?\d/.test(k); })) resp = [];
+      return { settings: settingsFromRows(setRows), battles: battles, responses: resp };
     });
   }
 
@@ -137,7 +176,9 @@
       var row = battles.filter(function (b) { return b.day === day; })[0];
       if (!isFinite(day) || day < 1 || day > Math.max(s.total_days, battles.length)) problems.push('Day is missing or out of range');
       if (!player) problems.push('No player name');
-      if (row && player && !isTBD(row.a) && !isTBD(row.b) && player.toLowerCase() !== row.a.toLowerCase() && player.toLowerCase() !== row.b.toLowerCase()) problems.push(player + ' is not drawn for day ' + day);
+      // Only the two players typed on the Battles tab can submit; a Form entry never fills a TBD slot.
+      if (row && (isTBD(row.a) || isTBD(row.b))) problems.push('Day ' + day + ' players are not drawn yet');
+      else if (row && player && player.toLowerCase() !== row.a.toLowerCase() && player.toLowerCase() !== row.b.toLowerCase()) problems.push(player + ' is not drawn for day ' + day);
       if (costs.some(function (c) { return !isFinite(c) || c <= 0; })) problems.push('A battle cost is not a number');
       if (costs.length === 0) problems.push('No battles entered');
       if (costs.length > s.battles_per_player) problems.push(costs.length + ' battles, max is ' + s.battles_per_player);
@@ -156,8 +197,6 @@
     Object.keys(latest).forEach(function (k) {
       var it = latest[k], b = battles.filter(function (x) { return x.day === it.day; })[0];
       if (!b || it.result === null) return;
-      if (isTBD(b.a) && it.player.toLowerCase() !== b.b.toLowerCase()) b.a = it.player;
-      else if (isTBD(b.b) && it.player.toLowerCase() !== b.a.toLowerCase()) b.b = it.player;
       var side = it.player.toLowerCase() === b.a.toLowerCase() ? 'a' : it.player.toLowerCase() === b.b.toLowerCase() ? 'b' : '';
       if (!side) return;
       if (b[side + 'r'] == null) { b[side + 'r'] = it.result; merged.push(it); }
@@ -172,18 +211,29 @@
     URL_OVERRIDES.forEach(function (k) { if (P.get(k)) s[k] = P.get(k); });
     ['budget', 'battles_per_player', 'house_cut_pct', 'split_winner_pct', 'split_runner_pct', 'total_days', 'percent_tolerance_pct'].forEach(function (k) { s[k] = num(s[k], DEFAULTS[k]); });
     if (!P.get('split_runner_pct') && (!raw.settings || raw.settings.split_runner_pct == null || raw.settings.split_runner_pct === '')) s.split_runner_pct = 100 - s.split_winner_pct;
+    function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+    s.house_cut_pct = clamp(s.house_cut_pct, 0, 100);
+    s.split_winner_pct = clamp(s.split_winner_pct, 0, 100);
+    s.split_runner_pct = clamp(s.split_runner_pct, 0, 100);
+    s.budget = Math.max(0, s.budget); s.battles_per_player = clamp(Math.round(s.battles_per_player), 1, 50);
+    s.total_days = clamp(Math.round(s.total_days), 1, 62); s.percent_tolerance_pct = clamp(s.percent_tolerance_pct, 0, 25);
+    // currency is a symbol, never markup: keep at most 4 plain characters
+    s.currency = String(s.currency || '$').replace(/[<>&"'`\\/=]/g, '').trim().slice(0, 4) || '$';
+    var warnings = [];
+    if (Math.abs(s.split_winner_pct + s.split_runner_pct - 100) > 0.01) warnings.push('Splits add up to ' + (s.split_winner_pct + s.split_runner_pct) + '%, not 100%');
     s.auto_entry_list = String(s.auto_entry || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
 
     var battles = (raw.battles || []).map(function (r, i) {
       var a = r.a_result === '' || r.a_result == null ? null : num(r.a_result, null);
       var b = r.b_result === '' || r.b_result == null ? null : num(r.b_result, null);
+      if (a != null && a < 0) a = 0; // a payout cannot be negative; never let a typo shrink the pool
+      if (b != null && b < 0) b = 0;
       var st = normStatus(r.status, a, b);
       var w = (r.winner || '').trim(), loser = '';
-      if (!w && st === 'done' && a != null && b != null && a !== b) w = a > b ? r.player_a : r.player_b;
-      if (w) loser = w === r.player_a ? r.player_b : r.player_a;
       var rd = String(r.round || '').trim();
       return {
-        day: num(r.day, i + 1), date: r.date || '', round: rd, isFinal: /final/i.test(rd) && !/semi/i.test(rd),
+        rawStatus: r.status || '', winnerTyped: w,
+        day: num(r.day, i + 1), date: r.date || '', round: rd, isFinal: /^(grand[ _-]?)?final$/i.test(rd),
         a: r.player_a || 'TBD', b: r.player_b || 'TBD', ar: a, br: b,
         total: (a || 0) + (b || 0), winner: w, loser: loser, status: st, note: r.note || ''
       };
@@ -191,10 +241,18 @@
 
     var intake = validateResponses(raw.responses, battles, s);
     if (raw.review) intake.review = raw.review; // Apps Script already validated
-    battles.forEach(function (b) { // re-derive totals and winners after Form results were merged in
+    battles.forEach(function (b) { // derive status, totals and winners after Form results were merged in
       b.total = (b.ar || 0) + (b.br || 0);
-      if (!b.winner && b.status === 'done' && b.ar != null && b.br != null && b.ar !== b.br) { b.winner = b.ar > b.br ? b.a : b.b; }
-      if (b.winner && !b.loser) b.loser = b.winner === b.a ? b.b : b.a;
+      b.status = normStatus(b.rawStatus, b.ar, b.br);
+      var w = b.winnerTyped.toLowerCase();
+      // A typed winner is matched to a player name ignoring case and spaces, then shown as written in the player column.
+      var norm = function (n) { return String(n).toLowerCase().replace(/\s+/g, ''); };
+      if (w && norm(w) === norm(b.a)) b.winner = b.a;
+      else if (w && norm(w) === norm(b.b)) b.winner = b.b;
+      else if (w) { b.winner = ''; warnings.push('Day ' + b.day + ': winner "' + b.winnerTyped + '" is not one of the two players'); }
+      else b.winner = '';
+      if (!b.winner && b.status === 'done' && b.ar != null && b.br != null && b.ar !== b.br) b.winner = b.ar > b.br ? b.a : b.b;
+      b.loser = b.winner ? (b.winner === b.a ? b.b : b.a) : '';
     });
 
     var counted = battles.filter(function (b) { return b.status === 'done' || b.status === 'live'; });
@@ -214,10 +272,12 @@
     var biggest = done.reduce(function (m, b) { var hi = Math.max(b.ar || 0, b.br || 0); return hi > (m ? m.amount : -1) ? { name: (b.ar || 0) >= (b.br || 0) ? b.a : b.b, amount: hi, day: b.day } : m; }, null);
     var budgetPerDay = s.budget * 2;
     return {
-      settings: s, battles: battles, today: today, review: intake.review, merged: intake.merged, last: last, champion: champion, biggest: biggest,
+      settings: s, battles: battles, today: today, review: intake.review, merged: intake.merged, warnings: warnings, last: last, champion: champion, biggest: biggest,
       alive: Object.keys(still),
       pool: pool, banked: banked, cut: cut, after: after,
-      first: after * s.split_winner_pct / 100, second: after * s.split_runner_pct / 100,
+      // Payouts are rounded once, so 1st + 2nd always equals the pool shown when the splits add to 100.
+      first: Math.round(after * s.split_winner_pct / 100),
+      second: Math.abs(s.split_winner_pct + s.split_runner_pct - 100) < 0.01 ? Math.round(after) - Math.round(after * s.split_winner_pct / 100) : Math.round(after * s.split_runner_pct / 100),
       daysDone: done.length, totalDays: Math.max(s.total_days, battles.length),
       projectedPool: done.length ? (banked / done.length) * Math.max(s.total_days, battles.length) * (1 - s.house_cut_pct / 100) : budgetPerDay * s.total_days * (1 - s.house_cut_pct / 100),
       updated: Date.now()
@@ -232,6 +292,26 @@
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ago(ms) { var s = Math.round((Date.now() - ms) / 1000); return s < 60 ? s + 's' : s < 3600 ? Math.round(s / 60) + 'm' : Math.round(s / 3600) + 'h'; }
+
+  /* ---------- text fitting ----------
+   * Shrinks an element's font until its text fits in its box (on up to `lines` lines),
+   * so a 25 character Kick name never gets cut. */
+  function fit(el, max, min, lines) {
+    if (!el) return;
+    lines = lines || 1; var size = max;
+    if (lines === 1) el.style.whiteSpace = 'nowrap';
+    function over() {
+      if (lines === 1) return el.scrollWidth > el.clientWidth + 1;
+      var lh = parseFloat(getComputedStyle(el).lineHeight) || size;
+      return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > lh * lines + 2;
+    }
+    el.style.fontSize = size + 'px';
+    while (size > min && over()) { size -= 0.5; el.style.fontSize = size + 'px'; }
+  }
+  function fitAll(root, sel, max, min, lines) {
+    var run = function () { (root || document).querySelectorAll(sel).forEach(function (el) { fit(el, max, min, lines); }); };
+    run(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(run);
+  }
 
   /* ---------- sync dot ---------- */
   var dot;
@@ -251,28 +331,33 @@
 
   function start(render) {
     var lastGoodAt = 0, fails = 0, lastSig = '';
+    // A render that throws on odd data must never stop the polling or blank the screen.
+    function safe(raw, info) {
+      try { render(compute(raw), info); return true; }
+      catch (e) { if (window.console) console.warn('[tracker] could not draw this data: ' + e.message); return false; }
+    }
     var cached = readCache();
-    if (cached) { lastGoodAt = cached.at; render(compute(cached.raw), { fromCache: true, first: true }); }
+    if (cached && safe(cached.raw, { fromCache: true, first: true })) lastGoodAt = cached.at;
     function tick(first) {
-      syncDot('syncing');
+      if (cfg.dot) syncDot('syncing');
       loadRaw().then(function (raw) {
-        fails = 0; lastGoodAt = Date.now(); writeCache(raw);
         var sig = JSON.stringify(raw);
-        if (sig !== lastSig || first) { lastSig = sig; render(compute(raw), { first: !!first && !cached }); }
-        syncDot('ok');
-      }).catch(function (err) {
+        if (sig === lastSig && !first) { fails = 0; lastGoodAt = Date.now(); return 'ok'; }
+        if (!safe(raw, { first: !!first && !cached })) throw new Error('The sheet has data this overlay cannot draw');
+        fails = 0; lastGoodAt = Date.now(); lastSig = sig; writeCache(raw); return 'ok';
+      }).then(function () { if (cfg.dot) syncDot('ok'); }, function (err) {
         fails++;
         if (!lastGoodAt) {
-          render(compute({ settings: {}, battles: [] }), { empty: true, error: err.message, first: !!first });
-          syncDot('stale', err.message);
-        } else {
+          safe({ settings: {}, battles: [] }, { empty: true, error: err.message, first: !!first });
+          syncDot('stale', err.message); // shown even with ?dot=0: there is nothing else on screen to explain
+        } else if (cfg.dot) {
           syncDot(fails > 2 ? 'stale' : 'syncing', 'Sheet not answering. Showing data from ' + ago(lastGoodAt) + ' ago.');
         }
         if (window.console && fails === 1) console.warn('[tracker] ' + err.message);
-      }).then(function () { setTimeout(tick, cfg.refresh * 1000); });
+      }).then(null, function () {}).then(function () { setTimeout(tick, cfg.refresh * 1000); });
     }
     tick(true);
   }
 
-  window.BR = { cfg: cfg, start: start, compute: compute, parseCSV: parseCSV, money: money, esc: esc, ago: ago, isTBD: isTBD, loadRaw: loadRaw };
+  window.BR = { allowedUrl: allowedUrl, cfg: cfg, start: start, fit: fit, fitAll: fitAll, compute: compute, parseCSV: parseCSV, money: money, esc: esc, ago: ago, isTBD: isTBD, loadRaw: loadRaw };
 })();

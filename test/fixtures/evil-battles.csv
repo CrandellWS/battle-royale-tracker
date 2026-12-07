@@ -1,0 +1,3 @@
+day,date,round,player_a,player_b,a_result,b_result,winner,status,note
+1,,1,"<img src=x onerror=""window.__pwned=1"">","=IMPORTDATA(""https://example.invalid"")",10,5,,done,"<svg onload=""window.__pwned=1"">"
+2,,final,"Alpha","<script>window.__pwned=1</script>",3,1,,live,
